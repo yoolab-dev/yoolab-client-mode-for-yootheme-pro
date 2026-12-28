@@ -19,3 +19,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 - WordPress: a client could hide a whole page layout, scripts included, inside the address of a released image or the
   description of a media file. Such an address is now refused, and a layout in a client's media description is dropped.
   If you tried a development build with real clients, update and check the pages they saved.
+- Both CMSs: text typed by a client could turn into live HTML for visitors: quotes in an image's alt text, encoded tags
+  in a title or text shown in a lightbox, and links with a hidden `javascript:`. All are now stored as harmless text or
+  refused. Text saved with an earlier development build stays as it is until it is edited: check those pages.
+- "a < b" or "<3" typed by a client no longer cuts off the rest of the text.

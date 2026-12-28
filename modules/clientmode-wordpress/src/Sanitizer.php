@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Markup;
 use WP_HTML_Tag_Processor;
 
 final class Sanitizer
@@ -15,15 +16,24 @@ final class Sanitizer
         return match ($kind) {
             'html' => self::html($value),
             'image' => self::image($value),
-            'link' => esc_url_raw($value, ['http', 'https', 'mailto', 'tel']),
-            default => sanitize_text_field($value),
+            'link' => self::link($value),
+            'attribute' => Markup::attribute(sanitize_text_field($value)),
+            default => Markup::text(sanitize_text_field($value)),
         };
+    }
+
+    /** esc_url_raw() leaves a scheme alone when `/?` stands before the first colon; a browser does not. */
+    private static function link(string $value): string
+    {
+        $url = esc_url_raw($value, ['http', 'https', 'mailto', 'tel']);
+
+        return Markup::allowedUrl($url) ? $url : '';
     }
 
     /** kses keeps data-*, and UIkit turns uk-* / data-uk-* values into markup, so those go too. */
     private static function html(string $value): string
     {
-        $tags = new WP_HTML_Tag_Processor(wp_kses_post($value));
+        $tags = new WP_HTML_Tag_Processor(wp_kses_post(Markup::prepare($value)));
         while ($tags->next_tag()) {
             $names = array_merge(
                 $tags->get_attribute_names_with_prefix('uk-') ?? [],
@@ -34,8 +44,7 @@ final class Sanitizer
             }
         }
 
-        // The layout lives in an HTML comment.
-        return str_replace('-->', '--&gt;', $tags->get_updated_html());
+        return Markup::html($tags->get_updated_html());
     }
 
     /**

@@ -83,15 +83,22 @@ final class LayoutMerger
 
     /**
      * Tells the client's editor which nodes are released (own mark or an ancestor's) and which props are dynamic.
-     * The source definition itself is left out: merge() takes it from the stored layout.
+     * The source definition itself is left out: merge() takes it from the stored layout. Encoded quotes are shown as typed.
      */
     public static function annotate(\stdClass $node, bool $released = false): \stdClass
     {
         $props = self::props($node);
         $released = $released || !empty($props[self::MARK]);
         $props[self::OPEN] = $released;
-        foreach (array_keys(self::boundProps($node)) as $name) {
+        $bound = self::boundProps($node);
+        foreach (array_keys($bound) as $name) {
             $props[self::BOUND . $name] = true;
+        }
+        // Released only: merge() would report any other value that comes back different.
+        foreach ($released ? Content::ATTRIBUTE_FIELDS : [] as $name) {
+            if (is_string($props[$name] ?? null) && !isset($bound[$name])) {
+                $props[$name] = Markup::typed($props[$name]);
+            }
         }
         unset($node->source);
         $node->props = (object) $props;

@@ -24,3 +24,19 @@ it('refuses an image address that is anything else', function (string $image) {
     'parent folder' => ['wp-content/uploads/../x.jpg'],
     'elsewhere' => ['https://evil.test/x.jpg'],
 ]);
+
+it('cleans encoded markup in texts and HTML', function (string $kind) {
+    $clean = Sanitizer::sanitize($kind, '&lt;img src=x onerror=alert(1)&gt;');
+
+    expect(Browser::caption($clean))->toBe(['text' => '<img src=x onerror=alert(1)>', 'live' => []]);
+})->with(['text', 'html']);
+
+it('encodes quotes where a template prints the value inside an attribute', function () {
+    expect(Sanitizer::sanitize('attribute', 'x" onerror="alert(1)'))->toBe('x&quot; onerror=&quot;alert(1)')
+        ->and(Sanitizer::sanitize('text', 'He said "hi"'))->toBe('He said "hi"');
+});
+
+it('refuses a link whose scheme is hidden', function () {
+    expect(Sanitizer::sanitize('link', 'javascript&#58alert(1)//?:'))->toBe('')
+        ->and(Sanitizer::sanitize('link', '/shop?a=1&b=2#c'))->toBe('/shop?a=1&b=2#c');
+});
