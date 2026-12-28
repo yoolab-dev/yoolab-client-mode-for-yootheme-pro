@@ -87,12 +87,48 @@ async page => {
   await wait(1500);
   check('the link opens the builder of that page', await page.locator('[data-id="page#0-0-0-0"]').isVisible(), page.url());
 
-  const pencil = id => page.locator(`[data-id="page#${id}"] .yoolab-client-icon`).count();
+  const pencil = id => page.locator(`[data-id="page#${id}"] .yoolab-client-icon:not(.yoolab-client-icon-locked)`).count();
   const locked = id => page.locator(`[data-id="page#${id}"].yo-builder-element-status-yoolab-locked`).count();
   const signs = async ids => (await Promise.all(ids.map(async id => `${await pencil(id)}${await locked(id)}`))).join();
   check('released elements have the pencil, the others are dimmed', await signs(['0-0-0-0', '0-0-0-1', '0-0-0-2', '1-0-0-0', '1-0-0-1']) === '10,01,01,10,10',
     await signs(['0-0-0-0', '0-0-0-1', '0-0-0-2', '1-0-0-0', '1-0-0-1']));
   await page.screenshot({ path: 'SHOTS/tree.png' });
+
+  // Locked must not be told by a paler tone alone: a lock with a name, and text that can still be read.
+  const lock = page.locator('[data-id="page#0-0-0-1"] .yoolab-client-icon-locked');
+  check('locked elements have a named lock', await lock.count() === 1 && await lock.getAttribute('role') === 'img' && /managed by your agency/i.test(await lock.getAttribute('aria-label'))
+    && await page.locator('[data-id="page#0-0-0-0"] .yoolab-client-icon-locked').count() === 0, await lock.count());
+  // WCAG contrast of a text on the backgrounds below it, with every opacity on the way applied.
+  const contrast = target => target.evaluate(el => {
+    const rgba = c => { const n = c.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; };
+    const over = (top, below, a) => top.map((v, i) => v * a + below[i] * (1 - a));
+    const chain = []; for (let n = el; n; n = n.parentElement) chain.unshift(getComputedStyle(n));
+    let ground = [255, 255, 255], opacity = 1;
+    for (const s of chain) { const c = rgba(s.backgroundColor); opacity *= Number(s.opacity); ground = over(c.slice(0, 3), ground, c[3] * opacity); }
+    const text = rgba(getComputedStyle(el).color);
+    const light = c => c.map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const [a, b] = [light(over(text.slice(0, 3), ground, text[3] * opacity)), light(ground)].sort((x, y) => y - x);
+    return Math.round((a + 0.05) / (b + 0.05) * 100) / 100;
+  });
+  const nameContrast = await contrast(page.locator('[data-id="page#0-0-0-1"] .uk-text-truncate'));
+  check('the name of a locked element can be read (4.5:1)', nameContrast >= 4.5, nameContrast);
+
+  // A finger on an element must scroll the list; YOOtheme keeps that gesture for its drag and drop.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: size.width, height: 360 }); await wait(500);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const scrolled = () => page.evaluate(() => { let n = document.querySelector('[data-id="page#0-0-0-0"]'); while (n && !(n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; return n ? n.scrollTop : -1; });
+  const finger = await page.locator('[data-id="page#0-0-0-0"]').boundingBox();
+  const top = await scrolled();
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: Math.round(finger.x + 60), y }] });
+  const startY = Math.round(finger.y + 20);
+  await touch('touchStart', startY);
+  for (let step = 1; step <= 12; step++) { await touch('touchMove', startY - step * 10); await wait(30); }
+  await touch('touchEnd'); await wait(800);
+  check('a finger on an element scrolls the list', top === 0 && await scrolled() > 50, [top, await scrolled()]);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
+  await page.setViewportSize(size); await wait(500);
 
   const visible = sel => page.locator(sel).evaluateAll(els => els.filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length);
   check('no add, copy, save or delete buttons', await visible('[class*=yo-builder-icon-add], .yo-builder-icon-copy, .yo-builder-icon-save, .yo-builder-icon-delete') === 0);
@@ -116,18 +152,26 @@ async page => {
   check('a click on the pencil opens the element', /Link/i.test(await panel()), await panel());
   await back();
   await page.emulateMedia({ forcedColors: 'active' });
-  const colours = await page.locator('[data-id="page#0-0-0-0"] .yoolab-client-icon').evaluate(e => [getComputedStyle(e).backgroundColor, getComputedStyle(document.body).backgroundColor]);
-  check('the pencil stays visible in high contrast', colours[0] !== colours[1], colours);
+  for (const [name, id] of [['pencil', '0-0-0-0'], ['lock', '0-0-0-1']]) {
+    const colours = await page.locator(`[data-id="page#${id}"] .yoolab-client-icon`).evaluate(e => [getComputedStyle(e).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+    check(`the ${name} stays visible in high contrast`, colours[0] !== colours[1], colours);
+  }
   await page.emulateMedia({ forcedColors: null });
 
   await edit('0-0-0-1');
   check('unreleased element is locked', /managed by your agency/.test(await panel()) && await page.locator('.yo-sidebar-section:visible textarea, .yo-sidebar-section:visible input').evaluateAll(e => e.filter(x => x.offsetParent).length) === 0, await panel());
+  const heading = async () => (await page.locator('.yo-sidebar-heading').locator('visible=true').allInnerTexts()).join('|').trim();
+  check('the panel of a locked element has its title', /^text$/i.test(await heading()), await heading());
+  const messageContrast = await contrast(page.locator('.yo-sidebar-section').getByText('managed by your agency').locator('visible=true').last());
+  check('the message can be read (4.5:1)', messageContrast >= 4.5, messageContrast);
+  await page.screenshot({ path: 'SHOTS/locked.png' });
   await back();
   await edit('0-0-0-2');
   check('HTML element is locked even when marked', /managed by your agency/.test(await panel()), await panel());
   await back();
 
   await edit('0-0-0-0');
+  check('the panel of a released element has its title', /^headline$/i.test(await heading()), await heading());
   await page.getByText('Code', { exact: true }).last().click(); await wait(500);
   await page.locator('.CodeMirror, .cm-content, .yo-sidebar-section textarea').locator('visible=true').first().click();
   await page.keyboard.press('Control+A'); await page.keyboard.type('Client headline'); await wait(1500);

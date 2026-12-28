@@ -39,7 +39,7 @@ templates component) are never clients, whatever is ticked.
 
 **2. Release the content.** In the builder, open an element and tick **Advanced → Client can edit**. On a section, row,
 column or grid it covers everything inside; a single grid item can be released on its own. Nothing is released until you do this.
-A pencil marks what is released and has something a client can change.
+A pencil marks what is released and has something a client can change. Clients see a lock on the other elements.
 
 **3. Tell the client where to start: "Edit content".**
 
@@ -89,7 +89,7 @@ The server never trusts the browser. On save and on preview it takes the *stored
 from the request into it, cleans them, and ignores the rest. If the submitted layout has another structure, it answers 422.
 The CMS's own editors and APIs go through the same guard, so a client cannot go around the builder.
 
-The pencils and the dimmed elements are only comfort: if a YOOtheme update breaks them, the protection stays.
+The pencils and the locks are only comfort: if a YOOtheme update breaks them, the protection stays.
 
 Client saves, and content refused on save, are written to the PHP error log as one JSON line (`"plugin":"clientmode"`), with ids and
 field names only.

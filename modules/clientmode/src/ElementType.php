@@ -89,7 +89,8 @@ final class ElementType
             'description' => 'This element is managed by your agency.',
         ] + ($fields === [] ? [] : ['show' => '!' . LayoutMerger::OPEN]);
         $type['fields'] = $fields;
-        $type['fieldset'] = ['default' => ['fields' => array_keys($fields)]];
+        // Tabs, even if only one: YOOtheme draws the panel's title with them.
+        $type['fieldset'] = ['default' => ['type' => 'tabs', 'fields' => [['title' => 'Content', 'fields' => array_keys($fields)]]]];
 
         return $type;
     }
