@@ -2,7 +2,8 @@
 
 /**
  * Joomla twin of seed-wordpress.php: users, groups, plugin settings and the test article, stored straight in the tables.
- * Lab only: php /tests/seed-joomla.php [state | style | find <title> | version <id>]. Prints the article id; resets the article.
+ * Lab only: php /tests/seed-joomla.php [state | style | find <title> | version <id>]. Prints the id of an article
+ * without a layout, then the article id; resets the article.
  */
 
 const _JEXEC = 1;
@@ -134,18 +135,23 @@ $layout['version'] = '5.0.60';
 $json = json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
 $admin = (int) $one("SELECT id FROM #__users WHERE username = 'admin'");
-$article = new Content($db);
-$article->load(['alias' => 'client-page']);
-$article->bind([
-    'title' => 'Client page', 'alias' => 'client-page', 'catid' => 2, 'state' => 1, 'access' => 1, 'language' => '*',
-    'created_by' => $admin, 'modified_by' => $admin, 'introtext' => '<h1>Marked headline</h1>', 'fulltext' => "<!-- {$json} -->",
-    'images' => '{}', 'urls' => '{}', 'attribs' => '{}', 'metadata' => '{}', 'metakey' => '', 'metadesc' => '',
-    'checked_out' => null, 'checked_out_time' => null,
-    'rules' => ['core.edit' => [$limited => 0]],
-]);
-$article->check() && $article->store() || throw new RuntimeException($article->getError());
-$id = (int) $article->id;
-if (!$one("SELECT item_id FROM #__workflow_associations WHERE item_id = {$id} AND extension = 'com_content.article'")) {
-    $run("INSERT INTO #__workflow_associations (item_id, stage_id, extension) VALUES ({$id}, 1, 'com_content.article')");
-}
-echo $id, "\n";
+$store = static function (string $title, string $alias, string $introtext, string $fulltext) use ($db, $admin, $limited, $one, $run): int {
+    $article = new Content($db);
+    $article->load(['alias' => $alias]);
+    $article->bind([
+        'title' => $title, 'alias' => $alias, 'catid' => 2, 'state' => 1, 'access' => 1, 'language' => '*',
+        'created_by' => $admin, 'modified_by' => $admin, 'introtext' => $introtext, 'fulltext' => $fulltext,
+        'images' => '{}', 'urls' => '{}', 'attribs' => '{}', 'metadata' => '{}', 'metakey' => '', 'metadesc' => '',
+        'checked_out' => null, 'checked_out_time' => null,
+        'rules' => ['core.edit' => [$limited => 0]],
+    ]);
+    $article->check() && $article->store() || throw new RuntimeException($article->getError());
+    $id = (int) $article->id;
+    if (!$one("SELECT item_id FROM #__workflow_associations WHERE item_id = {$id} AND extension = 'com_content.article'")) {
+        $run("INSERT INTO #__workflow_associations (item_id, stage_id, extension) VALUES ({$id}, 1, 'com_content.article')");
+    }
+
+    return $id;
+};
+echo $store('Plain page', 'plain-page', '<p>Plain text</p>', ''), "\n";
+echo $store('Client page', 'client-page', '<h1>Marked headline</h1>', "<!-- {$json} -->"), "\n";

@@ -8,6 +8,7 @@ use ClientMode\Audience;
 use YOOtheme\Config;
 use YOOtheme\Metadata;
 use YOOtheme\Path;
+use YOOtheme\Translator;
 
 /** `customizer.init`: the pencil icon for everybody; for a client also the styles that hide what the server refuses. */
 final class EditorAssets
@@ -16,11 +17,17 @@ final class EditorAssets
         private readonly Audience $audience,
         private readonly Config $config,
         private readonly Metadata $metadata,
+        private readonly Translator $translator,
     ) {}
 
     public function handle(): void
     {
-        $this->config->set('customizer.clientmode', ['client' => $this->audience->isClient()]);
+        $client = $this->audience->isClient();
+        $this->config->set('customizer.clientmode', ['client' => $client]);
+        if ($client) {
+            // On a page without a layout YOOtheme explains how to create one, which a client cannot do.
+            $this->translator->addResource(Path::get('../../languages/client.json', __DIR__));
+        }
         $css = Path::get('../../assets/editor.css', __DIR__);
         $js = Path::get('../../assets/editor.js', __DIR__);
         $this->metadata->set('style:clientmode', ['href' => $css, 'version' => self::version($css)]);

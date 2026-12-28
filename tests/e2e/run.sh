@@ -40,12 +40,13 @@ install_plugin() { # <target>
 }
 
 browser() { # <target> <port>
-    local target="$1" port="$2" style=0 flow id out
+    local target="$1" port="$2" style=0 flow ids id plain out
     [[ "$target" == wordpress ]] || style="$(seed "$target" style)"
     for flow in client agency visitor; do
-        id="$(seed "$target" | tail -1)"
+        ids="$(seed "$target" | tail -2)"
+        plain="${ids%%$'\n'*}" id="${ids##*$'\n'}"
         [[ "$flow" != visitor ]] || python3 "$here/attack.py" "$target" plant || failed=1
-        sed "s/'CMS'/'$target'/; s/PORT/$port/; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" >"$shots/$target-$flow.js"
+        sed "s/'CMS'/'$target'/; s/PORT/$port/; s/PLAIN/$plain/g; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" >"$shots/$target-$flow.js"
         echo "== $target, browser, $flow"
         out="$("$pw" -s="$session" --raw run-code --filename="$shots/$target-$flow.js" 2>&1 | sed 's/\\n/\n/g; s/^"//; s/"$//')"
         echo "$out"
