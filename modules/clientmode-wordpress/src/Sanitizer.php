@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Link;
 use WP_HTML_Tag_Processor;
 
 final class Sanitizer
@@ -15,7 +16,7 @@ final class Sanitizer
         return match ($kind) {
             'html' => self::html($value),
             'image' => self::image($value),
-            'link' => esc_url_raw($value, ['http', 'https', 'mailto', 'tel']),
+            'link' => Link::clean($value),
             default => sanitize_text_field($value),
         };
     }

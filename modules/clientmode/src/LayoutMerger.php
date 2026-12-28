@@ -24,11 +24,14 @@ final class LayoutMerger
     /** @var list<string> paths of values that differed but were not released, for the log */
     public array $refused = [];
 
+    /** The first released value the sanitizer refused as a whole. The stored one stays. */
+    public ?ValueRefused $rejected = null;
+
     public int $changed = 0;
 
     /**
      * @param \Closure(string $type): array<string, string> $contentFields field name => kind
-     * @param \Closure(string $kind, string $value): string $sanitize
+     * @param \Closure(string $kind, string $value): string $sanitize '' for a non-empty value = refused
      */
     public function __construct(
         private readonly \Closure $contentFields,
@@ -64,6 +67,11 @@ final class LayoutMerger
             }
 
             $clean = ($this->sanitize)($kind, $after);
+            if ($clean === '' && trim($after) !== '') {
+                $this->refused[] = "{$path}.{$name}";
+                $this->rejected ??= ValueRefused::of($kind, $after);
+                continue;
+            }
             if ($clean !== $before) {
                 $props[$name] = $clean;
                 $this->changed++;

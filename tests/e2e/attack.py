@@ -147,13 +147,30 @@ for label, value, bad in (
     raw = stored()
     value = column({"content": tree(raw)})[0]["props"].get("content", "")
     clean = not Handlers(value).found and not Handlers(raw.split("<!--")[0]).found if bad == "onerror" else bad not in raw
-    check(f"cleaned: {label}", status == 200 and clean and tree(raw)["type"] == "layout", value)
+    # Nothing is left of the iframe, so that save is refused as a whole.
+    check(f"cleaned: {label}", status == (422 if bad == "iframe" else 200) and clean and tree(raw)["type"] == "layout", (status, value))
 p = load(client)
 item = column(p, 1)[1]["children"][0]["props"]
-item.update(link="javascript:alert(1)", title="<b onclick=x>T</b>", image="https://evil.test/x.png")
-client.save(p)
-raw = stored()
-check("cleaned: link, plain text and external image", not re.search(r"javascript:|onclick=x|evil\.test", raw), raw)
+item.update(title="<b onclick=x>T</b>")
+status, _ = client.save(p)
+check("cleaned: plain text", status == 200 and "onclick=x" not in stored(), status)
+
+print("\n# A value that cannot be stored: say so, keep the old one")
+picture = "images/joomla_black.png" if JOOMLA else "/wp-content/uploads/old.jpg"
+for name, bad, word in (("link", "javascript:alert(1)", "link"), ("image", "https://evil.test/x.png", "media library")):
+    p = load(client); column(p, 1)[1]["children"][0]["props"].update(link="sms:+5511999", image=picture)
+    status, body = client.save(p); before = stored()
+    check(f"good {name} is saved", status == 200 and "sms:+5511999" in before and picture in before, (status, body))
+    p = load(client); column(p, 1)[1]["children"][0]["props"][name] = bad
+    status, body = client.save(p)
+    check(f"refused {name}: 422 with a reason", status == 422 and json.loads(body).startswith("Not saved.") and word in body, (status, body))
+    check(f"refused {name}: the stored value stays", stored() == before)
+for link in ("sample-page/", "/sample-page/", "menu.pdf", "#contact", "tel:+5511999", "https://wa.me/55?text=a%20b&x=1"):
+    p = load(client); column(p, 1)[1]["children"][0]["props"]["link"] = link
+    status, _ = client.save(p)
+    now = column({"content": tree(stored())}, 1)[1]["children"][0]["props"].get("link")
+    check(f"link stays as typed: {link}", status == 200 and now == link, (status, now))
+PID = reset()
 
 print("\n# Structure")
 for label, change in (
@@ -191,12 +208,22 @@ check("invented layout is not rendered", "INJECTED" not in html)
 print("\n# Other users and pages")
 p = load(client); keep = copy.deepcopy(p)
 admin = Session("admin")
-q = load(admin); column(q)[0]["props"]["content"] = "Agency edit"
+q = load(admin); column(q)[0]["props"]["content"] = "Agency edit"; column(q)[1]["props"]["content"] = "<p>Agency locked text</p>"
+q["content"]["children"][0]["props"]["padding"] = "large"
 status, _ = admin.save(q)
 check("agency still saves freely", status == 200 and "Agency edit" in stored(), status)
 column(keep)[0]["props"]["content"] = "Late client edit"
+status, body = client.save(keep)
+check("client is told about a newer version", "hasCollision" in body and "Agency edit" in stored(), (status, body))
+column(keep)[1]["props"]["content"] = "<p>Late unreleased edit</p>"
 status, body = client.save(keep, overwrite=True)
-check("client cannot overwrite a newer version", "hasCollision" in body and "Agency edit" in stored(), (status, body))
+raw = stored()
+check("...and can save over it, released values only", status == 200 and "hasCollision" not in body and "Late client edit" in raw
+      and "Agency locked text" in raw and "Late unreleased" not in raw and '"padding":"large"' in raw, (status, body))
+q = load(admin); column(q).pop(1); admin.save(q); before = stored()
+status, body = client.save(keep, overwrite=True)
+check("page with another structure: refused with a reason", status == 422 and "reload the page" in body and stored() == before, (status, body))
+PID = reset()
 author = Session("client_author"); author.open_customizer()
 status, _ = author.save(keep)
 check("client without rights on the page: 403", status == 403, status)
@@ -219,17 +246,34 @@ def wordpress_doors():
     print("\n# Around the builder: WordPress' own editor and REST API")
     PID = reset(); before = stored()
     layout = '<!-- {"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"html","props":{"content":"RESTHACK"}}]}]}]}]} -->'
-    status, _ = client.rest(f"pages/{PID}", {"content": layout})
-    check("REST cannot replace a builder page", "RESTHACK" not in stored() and stored() == before, status)
-    status, _ = client.rest(f"pages/{PID}", {"content": "plain text"})
-    check("REST cannot remove the layout", stored() == before, status)
+    status, body = client.rest(f"pages/{PID}", {"content": layout})
+    check("REST cannot replace a builder page, and says so", status == 403 and "Not saved." in body and stored() == before, (status, body))
+    status, body = client.rest(f"pages/{PID}", {"content": "plain text"})
+    check("REST cannot remove the layout, and says so", status == 403 and "Not saved." in body and stored() == before, (status, body))
+    raw = json.loads(client.rest(f"pages/{PID}?context=edit")[1])["content"]["raw"]
+    status, _ = client.rest(f"pages/{PID}", {"title": "Client page", "content": raw.replace("<h1>", "<h1 class='x'>")})
+    check("a title is saved even when the editor reformats the text around the layout", status == 200 and stored() == before, status)
     status, _ = client.rest(f"pages/{PID}/autosaves", {"content": layout})
     _, revisions = client.rest(f"pages/{PID}/autosaves?context=edit")
     check("autosaves cannot carry another layout", "RESTHACK" not in revisions, status)
     status, body = client.rest("pages", {"title": "x", "content": layout, "status": "draft"})
     new = json.loads(body).get("id") if status == 201 else None
     _, body = client.rest(f"pages/{new}?context=edit") if new else (0, "")
-    check("a new page cannot bring its own layout", "RESTHACK" not in body, body)
+    check("a new page cannot bring its own layout", not new and status == 403, (status, body))
+    status, body = client.rest("pages", {"title": "Copy", "content": raw, "status": "draft"})
+    check("a builder page cannot be copied, and says so", status == 403 and "only your agency can copy" in body, (status, body))
+    # An earlier version, restored on WordPress' revision screen.
+    p = load(client); column(p)[0]["props"]["content"] = "Version two"; client.save(p); before = stored()
+    old = [r["id"] for r in json.loads(client.rest(f"pages/{PID}/revisions?context=edit")[1]) if "Version two" not in r["content"]["raw"]][0]
+    _, html = client.request(f"/wp-admin/revision.php?revision={old}")
+    nonce = re.search(rf"revision={old}(?:&amp;|&|\\u0026)action=restore(?:&amp;|&|\\u0026)_wpnonce=(\w+)", html)
+    status, body = client.request(f"/wp-admin/revision.php?revision={old}&action=restore&_wpnonce={nonce.group(1) if nonce else ''}")
+    check("restoring a version is refused with a reason", nonce and status == 403 and "ask your agency" in body and stored() == before, (bool(nonce), status, body))
+    status, body = admin.request(f"/wp-admin/revision.php?revision={old}")
+    nonce = re.search(rf"revision={old}(?:&amp;|&|\\u0026)action=restore(?:&amp;|&|\\u0026)_wpnonce=(\w+)", body)
+    admin.request(f"/wp-admin/revision.php?revision={old}&action=restore&_wpnonce={nonce.group(1) if nonce else ''}")
+    check("...and still works for the agency", "Version two" not in stored(), bool(nonce))
+    PID = reset(); before = stored()
     if new:
         client.rest(f"pages/{new}?force=true", method="DELETE")
     status, body = client.rest("posts", {"title": "Plain post", "content": "<p>Normal text</p>", "status": "draft"})
@@ -331,16 +375,42 @@ def joomla_doors():
 
     PID = reset()
     before = stored()
-    opened, (status, _) = client.article_form(PID, {"jform[title]": "Client page renamed", "jform[articletext]": "<p>FORMHACK</p>" + layout})
+    raw = json.loads(joomla("state"))
+    own = raw["introtext"] + raw["fulltext"]
+    opened, (status, _) = client.article_form(PID, {"jform[title]": "Client page renamed", "jform[articletext]": own})
     row = json.loads(joomla("state"))
-    check("article form: title is saved", opened and row["title"] == "Client page renamed", (opened, status, row["title"]))
-    check("article form cannot replace the layout", stored() == before, stored())
-    client.article_form(PID, {"jform[articletext]": "<p>plain</p>"})
-    check("article form cannot remove the layout", stored() == before, stored())
+    check("article form: title is saved", opened and row["title"] == "Client page renamed" and stored() == before, (opened, status, row["title"]))
+    for label, text in (("replace", "<p>FORMHACK</p>" + layout), ("remove", "<p>plain</p>")):
+        _, (status, body) = client.article_form(PID, {"jform[articletext]": text})
+        check(f"article form cannot {label} the layout, and says so", stored() == before and "can only be changed with" in body, (status, len(body)))
     copy_title = f"Form copy {time.time_ns()}"
     client.article_form(PID, {"jform[articletext]": layout, "jform[title]": copy_title, "jform[alias]": ""}, "article.save2copy")
     copy_row = joomla("find", copy_title)
-    check("save as copy cannot carry another layout", copy_row.strip() != "null" and "FORMHACK" not in copy_row, copy_row)
+    check("save as copy cannot carry another layout", copy_row.strip() == "null", copy_row)
+    _, (status, body) = client.article_form(PID, {"jform[articletext]": own, "jform[title]": copy_title, "jform[alias]": ""}, "article.save2copy")
+    check("a builder article cannot be copied, and says so", joomla("find", copy_title).strip() == "null" and "only your agency can copy" in body, status)
+
+    def articles(session, task, data):
+        page = f"{client.ADMIN}?option=com_content&view=articles"
+        _, html = session.request(page)
+        return session.request(page, {**yt.form_token(html), "task": task, "cid[]": PID, "boxchecked": 1, **data}, {"Referer": client.BASE + page})
+
+    status, body = articles(client, "article.batch", {"batch[category_id]": 2, "batch[move_copy]": "c"})
+    check("batch copy is refused with a reason", "only your agency can copy" in body, (status, len(body)))
+    p = load(client); column(p)[0]["props"]["content"] = "Version two"; client.save(p); before = stored()
+    old = joomla("version", str(PID)).strip()
+    form = f"{client.ADMIN}?option=com_content&task=article.edit&id={PID}"
+
+    def restore(session):
+        _, html = session.request(form)
+        return session.request(f"{client.ADMIN}?option=com_content&task=article.loadhistory&version_id={old}&{next(iter(yt.form_token(html)))}=1",
+                               headers={"Referer": client.BASE + form})
+
+    status, body = restore(client)
+    check("restoring a version is refused with a reason", old and "ask your agency" in body and stored() == before, (old, status, len(body)))
+    client.article_form(PID, {}, "article.cancel")
+    restore(admin)
+    check("...and still works for the agency", "Version two" not in stored(), old)
 
     PID = reset()
     before = stored()

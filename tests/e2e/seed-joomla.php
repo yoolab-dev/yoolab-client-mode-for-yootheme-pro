@@ -2,7 +2,7 @@
 
 /**
  * Joomla twin of seed-wordpress.php: users, groups, plugin settings and the test article, stored straight in the tables.
- * Lab only: php /tests/seed-joomla.php [state | style | find <title>]. Prints the article id; resets the article.
+ * Lab only: php /tests/seed-joomla.php [state | style | find <title> | version <id>]. Prints the article id; resets the article.
  */
 
 const _JEXEC = 1;
@@ -39,6 +39,10 @@ if (($argv[1] ?? '') === 'style') {
 }
 if (($argv[1] ?? '') === 'find') {
     echo json_encode($db->setQuery('SELECT id, introtext, `fulltext` FROM #__content WHERE title = ' . $db->quote($argv[2]))->loadAssoc());
+    exit;
+}
+if (($argv[1] ?? '') === 'version') { // the oldest version of an article
+    echo $one("SELECT version_id FROM #__history WHERE item_id = 'com_content.article." . (int) $argv[2] . "' ORDER BY version_id LIMIT 1");
     exit;
 }
 

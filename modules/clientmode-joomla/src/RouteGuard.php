@@ -10,6 +10,7 @@ use ClientMode\Access;
 use ClientMode\LayoutGuard;
 use ClientMode\PageRequest;
 use ClientMode\ThemeVersion;
+use ClientMode\ValueRefused;
 use Joomla\CMS\User\User;
 use YOOtheme\Builder;
 use YOOtheme\Builder\Joomla\ArticleHelper;
@@ -79,24 +80,28 @@ final class RouteGuard
 
     private function guardSave(Request $request): Request
     {
-        $page = PageRequest::decode($request->getParam('page'));
+        $page = PageRequest::decode($request->getParam('page'), $request->getParam('overwrite'));
         $article = $page === null ? null : Articles::stored($page->id);
         if ($page === null || $article === null) {
             $request->abort(400, 'Invalid page.');
         }
         $request->abortIf(!JoomlaAudience::mayEdit($this->user, $page->id, (int) $article->created_by), 403, 'Insufficient User Rights.');
 
-        $layout = LayoutGuard::rebuild(
-            $this->builder,
-            ArticleHelper::matchContent($article->fulltext),
-            $page->content,
-            Sanitizer::sanitize(...),
-            'save',
-            $page->id,
-            (int) $this->user->id,
-        );
+        try {
+            $layout = LayoutGuard::rebuild(
+                $this->builder,
+                ArticleHelper::matchContent($article->fulltext),
+                $page->content,
+                Sanitizer::sanitize(...),
+                'save',
+                $page->id,
+                (int) $this->user->id,
+            );
+        } catch (ValueRefused $e) {
+            $request->abort(422, $e->getMessage());
+        }
         if ($layout === null) {
-            $request->abort(422, 'Only texts, images and links can be changed here. Please reload the page.');
+            $request->abort(422, 'Not saved. This page was changed while you had it open. Copy your new texts, reload the page and enter them again.');
         }
 
         // YOOtheme's SaveBuilderData takes a layout from the article form's field on every article save, this one

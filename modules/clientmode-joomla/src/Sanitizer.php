@@ -6,6 +6,7 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Link;
 use Joomla\Filter\InputFilter;
 
 final class Sanitizer
@@ -27,7 +28,7 @@ final class Sanitizer
         return match ($kind) {
             'html' => str_replace('-->', '--&gt;', (string) self::filter()->clean($value, 'html')),
             'image' => self::image($value),
-            'link' => self::link($value),
+            'link' => Link::clean($value),
             default => trim(strip_tags($value)),
         };
     }
@@ -40,18 +41,6 @@ final class Sanitizer
             InputFilter::ONLY_ALLOW_DEFINED_TAGS,
             InputFilter::ONLY_ALLOW_DEFINED_ATTRIBUTES,
         );
-    }
-
-    /** Browsers ignore whitespace and control characters inside a scheme, so they go before the check. */
-    private static function link(string $value): string
-    {
-        $value = trim((string) preg_replace('/[\x00-\x20\x7F]+/', '', html_entity_decode($value, ENT_QUOTES | ENT_HTML5)));
-        if (preg_match('/^([a-z][a-z0-9+.\-]*):/i', $value, $scheme) === 1
-            && !in_array(strtolower($scheme[1]), ['http', 'https', 'mailto', 'tel'], true)) {
-            return '';
-        }
-
-        return preg_match('/["\'<>\\\\]/', $value) === 1 ? '' : $value;
     }
 
     /** `images/photo.jpg`, with or without the media field's `#joomlaImage://…` suffix. */

@@ -2,6 +2,17 @@
 // Signatures of the WordPress functions and classes this plugin calls (subset; avoids a stubs dependency).
 
 function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+/** @param array<string, mixed> $args */
+function wp_die(string $message = '', string $title = '', array $args = []): never {}
+function wp_add_inline_script(string $handle, string $data, string $position = 'after'): bool {}
+function absint(mixed $maybeint): int {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<string>
+ */
+function get_post_types(array $args = []): array {}
+function wp_get_post_revision(int $post): ?WP_Post {}
 function current_user_can(string $capability, mixed ...$args): bool {}
 function get_current_user_id(): int {}
 function get_userdata(int $user_id): WP_User|false {}
@@ -65,6 +76,19 @@ class WP_Post
     public string $post_type = '';
     public string $post_status = '';
     public string $post_content = '';
+    public int $post_parent = 0;
+}
+
+class WP_Error
+{
+    /** @param array<string, mixed> $data */
+    public function __construct(string $code = '', string $message = '', array $data = []) {}
+}
+
+/** @template T of array<string, mixed> */
+class WP_REST_Request
+{
+    public function get_route(): string {}
 }
 
 class WP_Post_Type

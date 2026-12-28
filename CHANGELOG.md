@@ -13,3 +13,5 @@ All notable changes to this project are documented here. Versions follow [Semant
 - "Edit content": admin menu, page list, page editor and admin bar (WordPress); dashboard and article form (Joomla).
 - A pencil on released elements, for the agency and the client; clients see the others dimmed.
 - Builder pages are guarded for clients in the CMS's own editors and APIs too.
+- Clients read why something was not saved: an image or link that is not allowed, a page whose structure changed meanwhile, and
+  copying, restoring or typing over a builder page outside the builder. The stored content stays as it was.

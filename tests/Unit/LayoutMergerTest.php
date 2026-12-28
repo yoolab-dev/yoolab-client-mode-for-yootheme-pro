@@ -58,6 +58,25 @@ it('keeps values filled by dynamic content', function () {
         ->and($merger->refused)->toBe(['0.content']);
 });
 
+it('keeps the stored value when the new one is refused, and remembers why', function (string $kind, string $value, string $message) {
+    $merger = new LayoutMerger(static fn(): array => ['image' => $kind], static fn(): string => '');
+    $out = $merger->merge(node('image', ['image' => 'images/a.jpg', 'yoolab_client' => true]), node('image', ['image' => $value]));
+    expect($out->props->image)->toBe('images/a.jpg')
+        ->and($merger->changed)->toBe(0)
+        ->and($merger->refused)->toBe(['0.image'])
+        ->and($merger->rejected?->getMessage())->toStartWith('Not saved.')->toContain($message);
+})->with([
+    ['image', 'https://example.test/x.jpg', "media library"],
+    ['link', 'ftp://example.test', 'ftp://example.test'],
+    ['html', '<script></script>', 'code that is not allowed'],
+]);
+
+it('lets a client clear a value', function () {
+    $merger = new LayoutMerger(static fn(): array => ['image' => 'image'], static fn(): string => '');
+    $out = $merger->merge(node('image', ['image' => 'images/a.jpg', 'yoolab_client' => true]), node('image', ['image' => '']));
+    expect($out->props->image)->toBe('')->and($merger->rejected)->toBeNull();
+});
+
 it('refuses values that are not text', function () {
     $out = merger()->merge(node('headline', ['content' => 'a', 'yoolab_client' => true]), node('headline', ['content' => ['x']]));
     expect($out->props->content)->toBe('a');

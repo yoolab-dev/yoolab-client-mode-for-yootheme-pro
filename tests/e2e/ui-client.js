@@ -36,6 +36,43 @@ async page => {
     check('the menu item opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
     await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit`); await wait(4000);
     await page.keyboard.press('Escape'); // the block editor's welcome window
+    // The block editor always sends the content along, so a new title must pass and another content must not.
+    const store = edits => page.evaluate(async edits => {
+      const { dispatch, select } = window.wp.data;
+      dispatch('core/editor').editPost(edits);
+      await dispatch('core/editor').savePost();
+      const saved = select('core/editor').didPostSaveRequestSucceed();
+      await new Promise(done => setTimeout(done, 800));
+      return [saved, select('core/notices').getNotices().map(n => n.content).join(' | '), select('core/editor').isEditedPostDirty()];
+    }, edits);
+    const [titleSaved, titleNotice] = await store({ title: 'Client page' });
+    check('block editor: a title can be saved', titleSaved === true, titleNotice);
+    const refused = await store({ content: '<p>Typed over</p>' });
+    check('block editor: other content is refused with a reason', refused[0] === false && /^Not saved.*can only be changed with/.test(refused[1]), refused);
+    await page.screenshot({ path: 'SHOTS/block-editor.png' });
+    const again = await store({ title: 'Client page' });
+    check('block editor: a title can still be saved after that', again[0] === true && again[2] === false, again);
+    // Compares the layouts as data: the same layout is stored with different escapes.
+    const readLayout = `(raw) => { const m = /<!--\\s*(\\{[\\s\\S]*\\})\\s*-->/.exec(raw); try { return m && JSON.stringify(JSON.parse(m[1])); } catch { return null; } }`;
+    const pageLayout = () => page.evaluate(async (read) => (0, eval)(read)((await window.wp.apiFetch({ path: '/wp/v2/pages/PID?context=edit&_fields=content' })).content.raw), readLayout);
+    const before = await pageLayout();
+    const old = await page.evaluate(async ([read, current]) => {
+      const layout = (0, eval)(read);
+      const found = await window.wp.apiFetch({ path: '/wp/v2/pages/PID/revisions?context=edit&per_page=100&_fields=id,content' });
+      return found.find(r => layout(r.content.raw) && layout(r.content.raw) !== current)?.id;
+    }, [readLayout, before]);
+    check('an older version exists', old > 0, old);
+    await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit&revision=${old}`); await wait(4000);
+    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    const notices = page.locator('.editor-notices, .components-snackbar').locator('visible=true');
+    await notices.first().waitFor({ timeout: 20000 }).catch(() => {});
+    await wait(1000); // the editor's own notices come first, if any
+    const seen = (await notices.allInnerTexts()).join(' | ');
+    check('restoring a version on screen is refused with a reason', /Not saved.*ask your agency/s.test(seen) && !/Restored to|Save the post/.test(seen), seen);
+    await page.screenshot({ path: 'SHOTS/restore.png' });
+    const after = await pageLayout();
+    check('and the page keeps its content', before !== null && after === before, after?.slice(0, 200));
+    await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit`); await wait(4000);
     // YOOtheme puts its box inside the block editor's iframe.
     const button = page.frameLocator('iframe[name=editor-canvas]').locator('.tm-button', { hasText: 'Edit content' }).locator('visible=true');
     check('the post editor has the button', await button.count() === 1, await button.count());
@@ -59,6 +96,15 @@ async page => {
 
   const visible = sel => page.locator(sel).evaluateAll(els => els.filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length);
   check('no add, copy, save or delete buttons', await visible('[class*=yo-builder-icon-add], .yo-builder-icon-copy, .yo-builder-icon-save, .yo-builder-icon-delete') === 0);
+
+  const box = await page.locator('[data-id="page#0-0-0-0"] .yoolab-client-icon').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await wait(1200);
+  check('a click on the pencil opens the element', /Link/i.test(await panel()), await panel());
+  await back();
+  await page.emulateMedia({ forcedColors: 'active' });
+  const colours = await page.locator('[data-id="page#0-0-0-0"] .yoolab-client-icon').evaluate(e => [getComputedStyle(e).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  check('the pencil stays visible in high contrast', colours[0] !== colours[1], colours);
+  await page.emulateMedia({ forcedColors: null });
 
   await edit('0-0-0-1');
   check('unreleased element is locked', /managed by your agency/.test(await panel()) && await page.locator('.yo-sidebar-section:visible textarea, .yo-sidebar-section:visible input').evaluateAll(e => e.filter(x => x.offsetParent).length) === 0, await panel());
@@ -89,6 +135,39 @@ async page => {
   check('grid item saved', saves.length === 2 && saves[1] === 200, saves);
   await back(); await back();
 
+  // A refused value: YOOtheme's editor says nothing, so the plugin must.
+  const save = async () => { await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500); };
+  const link = page.locator('.yo-sidebar-section input[placeholder="http://"]').locator('visible=true').first();
+  const notice = async () => (await page.locator('.uk-notification-message').allInnerTexts()).join(' | ');
+  await edit('0-0-0-0');
+  await link.fill('ftp://example.test'); await wait(1500); await save();
+  check('a refused link is explained', saves.at(-1) === 422 && /This link cannot be used: ftp:/.test(await notice()), [saves, await notice()]);
+  await page.screenshot({ path: 'SHOTS/refused.png' });
+  await link.fill('sms:+5511999'); await wait(1500); await save();
+  check('the corrected link is saved and the message goes away', saves.at(-1) === 200 && await notice() === '', [saves, await notice()]);
+
+  // Somebody else saved in between: the "Save" button of YOOtheme's dialog must work.
+  await page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = (url, init) => {
+      if (init?.method === 'POST' && /[?&](yootheme|p)=page(&|$)/.test(String(url)) && !window.stale) {
+        window.stale = true;
+        const body = JSON.parse(init.body), page = JSON.parse(decodeURIComponent(escape(atob(body.page))));
+        page.collision.contentHash = 'older';
+        body.page = btoa(unescape(encodeURIComponent(JSON.stringify(page))));
+        init = { ...init, body: JSON.stringify(body) };
+      }
+      return send(url, init);
+    };
+  });
+  await link.fill('tel:+5511888'); await wait(1500); await save();
+  const dialog = page.locator('.uk-modal.uk-open');
+  check('the dialog about a newer version opens', await dialog.count() === 1, saves);
+  await page.screenshot({ path: 'SHOTS/collision.png' });
+  await dialog.locator('.uk-button-primary').click().catch(() => {}); await wait(2500);
+  check('its Save button saves', await dialog.count() === 0 && saves.at(-1) === 200, saves);
+  await back();
+
   const order = () => page.evaluate(() => [...document.querySelectorAll('.yo-builder-element')].map(e => e.innerText.trim()).join());
   const before = await order();
   const from = await page.locator('[data-id="page#0-0-0-0"]').boundingBox(), to = await page.locator('[data-id="page#0-0-0-2"]').boundingBox();
@@ -96,7 +175,7 @@ async page => {
   check('drag does nothing', await order() === before, await order());
 
   const live = await page.request.get(site).then(r => r.text());
-  check('both changes are public', live.includes('Client headline') && live.includes('Client item') && live.includes('Item one'));
+  check('both changes are public', live.includes('Client headline') && live.includes('Client item') && live.includes('Item one') && live.includes('tel:+5511888'));
   check('no script errors', errs.length === 0, errs.join(' | '));
   page.off('pageerror', onError); page.off('response', onResponse);
   return results.join('\n');

@@ -15,6 +15,11 @@ it('reads a page request and rebuilds the body from scratch', function () use ($
         ->and(base64_decode($body['page'] ?? ''))->toBe('{"id":7,"content":{"type":"layout","props":{}},"collision":{"contentHash":"h"}}');
 });
 
+it('passes a confirmed overwrite on, and nothing that only looks like one', function (mixed $overwrite, bool $expected) use ($encode) {
+    $body = PageRequest::decode($encode(['id' => 7]), $overwrite)?->body(new stdClass());
+    expect($body['overwrite'] ?? null)->toBe($expected);
+})->with([[true, true], [false, false], [null, false], ['1', false], [1, false]]);
+
 it('refuses anything else', function (mixed $raw) {
     expect(PageRequest::decode($raw))->toBeNull();
 })->with([

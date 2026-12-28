@@ -93,6 +93,8 @@ namespace Joomla\Input {
     /**
      * @property-read Input $post
      * @property-read Input $cookie
+     * @property-read Input $server
+     * @property-read Input $json
      */
     class Input
     {
@@ -100,6 +102,8 @@ namespace Joomla\Input {
         public function get(string $name, mixed $default = null, string $filter = 'cmd'): mixed {}
         public function getBase64(string $name, string $default = ''): string {}
         public function set(string $name, mixed $value): void {}
+        /** @return array<string, mixed> */
+        public function getArray(): array {}
     }
 }
 
@@ -126,6 +130,7 @@ namespace Joomla\CMS\Application {
         public function getSession(): \Joomla\Session\SessionInterface {}
         public function isClient(string $identifier): bool {}
         public function enqueueMessage(string $msg, string $type = 'message'): void {}
+        public function redirect(string $url, int $status = 303): never {}
     }
 }
 
@@ -150,6 +155,7 @@ namespace Joomla\CMS\Uri {
         public static function getInstance(): self {}
         /** @param list<string> $parts */
         public function toString(array $parts = []): string {}
+        public static function isInternal(string $url): bool {}
     }
 }
 

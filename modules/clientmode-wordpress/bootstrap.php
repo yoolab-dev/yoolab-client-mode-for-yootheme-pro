@@ -30,6 +30,9 @@ return [
     'actions' => [
         'admin_footer' => [EditorSession::class => ['scrub', 9], Entry::class => ['editorBox', 11]],
         'wp_footer' => [EditorSession::class => ['scrub', 4]],
+        'rest_api_init' => [ContentGuard::class => 'restTypes'],
+        'enqueue_block_editor_assets' => [ContentGuard::class => 'editorNotice'],
+        'load-revision.php' => [ContentGuard::class => 'restore'],
         'admin_menu' => [Entry::class => 'menu'],
         'admin_bar_menu' => [Entry::class => ['adminBar', 81]],
         'edit_user_profile' => [UserField::class => 'render'],

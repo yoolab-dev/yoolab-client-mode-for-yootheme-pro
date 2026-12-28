@@ -14,7 +14,7 @@ final class Content
 
     private const array TEXT_FIELDS = [
         'title', 'meta', 'content', 'link_text', 'link_aria_label', 'image_alt', 'background_image_alt',
-        'label', 'author', 'footer', 'video_title',
+        'label', 'author', 'footer',
     ];
 
     private const array IMAGE_FIELDS = ['image', 'hover_image', 'thumbnail', 'background_image'];
@@ -53,7 +53,8 @@ final class Content
             }
         }
 
-        return $kinds;
+        // A screen reader label alone (Video) is nothing a client would look for: the element stays with the agency.
+        return array_keys($kinds) === ['link_aria_label'] ? [] : $kinds;
     }
 
     /** @param \Closure(string $kind, string $value): string $sanitize */

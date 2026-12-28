@@ -28,6 +28,12 @@ final class Articles
         return $db->setQuery($query)->loadObject();
     }
 
+    /** From the opening of the layout comment to its end. */
+    public static function layout(string $fulltext): ?string
+    {
+        return preg_match('/<!--\s*(\{.*\})\s*-->/s', $fulltext, $match) === 1 ? $match[1] : null;
+    }
+
     /** Looser than YOOtheme's own pattern on purpose: anything it might read as a layout counts. */
     public static function hasLayout(string $fulltext): bool
     {

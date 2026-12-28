@@ -2,33 +2,32 @@
  * YOOtheme's builder list, Client Mode side. Comfort only: the server decides what is saved.
  *
  * - Everybody: a pencil on the elements a client can edit, through YOOtheme's own `statusIconsNode` event.
- * - Clients (`.yoolab-client` on <html>, see editor.css): elements that are not released are dimmed, no drag and drop.
+ * - Clients (`.yoolab-client` on <html>, see editor.css): elements they cannot edit are dimmed, no drag and drop, and a
+ *   refused save says why.
  *
  * Internal YOOtheme API (event bus, `statusIconsNode`, `statusesNode`, `Builder.path`): checked with 5.0.60. When it
  * changes the icons go away; nothing else does.
  */
 const MARK = 'yoolab_client';
 const OPEN = 'yoolab_client_open';
-// Same list as Content::CODE_TYPES.
-const CODE_TYPES = ['html', 'code'];
+const BOUND = 'yoolab_client_bound_';
 const client = window.yootheme?.customizer?.clientmode?.client === true;
 
 const ReleasedIcon = {
     name: 'YoolabClientIcon',
-    props: { tooltipDirection: { type: String, default: 'bottom' } },
+    props: { node: { type: Object, default: null }, tooltipDirection: { type: String, default: 'bottom' } },
     render(h) {
         const title = client ? 'You can edit this' : 'Clients can edit this';
+        const attrs = { role: 'img', 'aria-label': title };
+        // For a client a click on the pencil opens the element (editor.css), so it is no target of its own.
         return h('span', {
             staticClass: 'yoolab-client-icon',
-            attrs: { title, role: 'img', 'aria-label': title, 'uk-tooltip': `delay: 500; pos: ${this.tooltipDirection}` },
+            attrs: client ? attrs : { ...attrs, title, 'uk-tooltip': `delay: 500; pos: ${this.tooltipDirection}` },
         });
     },
 };
 
 function released(node, builder) {
-    if (!node || CODE_TYPES.includes(node.type)) {
-        return false;
-    }
     if (client) {
         return node.props?.[OPEN] === true;
     }
@@ -36,10 +35,20 @@ function released(node, builder) {
     return typeof builder?.path === 'function' && builder.path(node).some((n) => n.props?.[MARK]);
 }
 
+// Released, and with something to edit: a content field not filled by dynamic content, or an item (grid, list…) that has one.
+function editable(node, builder) {
+    const type = node && builder?.type?.(node);
+    if (!type) {
+        return false;
+    }
+    const bound = (name) => (client ? node.props?.[BOUND + name] : node.source?.props?.[name]);
+    return ((type.yoolab_client_fields ?? []).some((name) => !bound(name)) && released(node, builder))
+        || (type.yoolab_client_items === true && (node.children ?? []).some((child) => editable(child, builder)));
+}
+
 // Sections, rows and columns get the icon only where the agency set it; what is inside shows its own.
 function showsIcon(node, builder) {
-    const own = Boolean(node.props?.[MARK]);
-    return released(node, builder) && (own || Boolean(builder?.type?.(node)?.element));
+    return builder?.type?.(node)?.element ? editable(node, builder) : Boolean(node?.props?.[MARK]);
 }
 
 function attach(bus) {
@@ -47,11 +56,40 @@ function attach(bus) {
         showsIcon(node, origin?.Builder) ? [...result, { component: ReleasedIcon }] : result);
     if (client) {
         bus.on('statusesNode', ({ origin, result = [] } = {}, node) =>
-            released(node, origin?.Builder) ? result : [...result, 'yoolab-locked']);
+            editable(node, origin?.Builder) ? result : [...result, 'yoolab-locked']);
     }
 }
 
+// YOOtheme's editor drops the answer to a refused save without a word. The edits stay in the editor, so the client can still copy
+// them or correct the value and save again. 401 is YOOtheme's own: it asks to sign in again.
+async function explain(response) {
+    const answer = await response.clone().json().catch(() => null);
+    const text = typeof answer === 'string' && answer.startsWith('Not saved.')
+        ? answer
+        : `Not saved (error ${response.status}). Copy your new texts and ask your agency.`;
+    const message = document.createElement('span');
+    message.textContent = text;
+    window.UIkit?.notification({ message: message.outerHTML, status: 'danger', pos: 'top-center', timeout: 0, group: 'yoolab-client' });
+}
+
+function watchSaves() {
+    const send = window.fetch;
+    window.fetch = async function (input, init) {
+        const response = await send.call(this, input, init);
+        const url = new URL(input?.url ?? input, location.href);
+        const route = url.searchParams.get('yootheme') ?? url.searchParams.get('p');
+        if (route === 'page' && (init?.method ?? input?.method) === 'POST') {
+            window.UIkit?.notification?.closeAll?.('yoolab-client');
+            if (!response.ok && response.status !== 401) {
+                explain(response);
+            }
+        }
+        return response;
+    };
+}
+
 if (client) {
+    watchSaves();
     document.documentElement.classList.add('yoolab-client');
     for (const type of ['pointerdown', 'mousedown', 'touchstart', 'dragstart']) {
         document.addEventListener(type, (event) => {

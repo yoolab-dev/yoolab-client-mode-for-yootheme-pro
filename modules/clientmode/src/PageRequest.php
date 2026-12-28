@@ -11,9 +11,10 @@ final readonly class PageRequest
         public int $id,
         public mixed $content,
         private string $contentHash,
+        private bool $overwrite,
     ) {}
 
-    public static function decode(mixed $raw): ?self
+    public static function decode(mixed $raw, mixed $overwrite = false): ?self
     {
         $page = is_string($raw) ? json_decode((string) base64_decode($raw, true)) : null;
         if (!is_object($page) || !is_numeric($page->id ?? null) || (int) $page->id < 1) {
@@ -21,14 +22,15 @@ final readonly class PageRequest
         }
         $hash = $page->collision->contentHash ?? '';
 
-        return new self((int) $page->id, $page->content ?? null, is_string($hash) ? $hash : '');
+        return new self((int) $page->id, $page->content ?? null, is_string($hash) ? $hash : '', $overwrite === true);
     }
 
     /**
-     * The whole body for YOOtheme's controller. Built from scratch, so nothing else the browser sent survives;
-     * `overwrite` stays off: a client never replaces a newer version.
+     * The whole body for YOOtheme's controller. Built from scratch, so nothing else the browser sent survives.
+     * `overwrite` is the "Save" button of YOOtheme's "Page has been updated" dialog. It is safe for a client: the layout
+     * was rebuilt from the newest version, so only released values are replaced.
      *
-     * @return array{page: string, overwrite: false}
+     * @return array{page: string, overwrite: bool}
      */
     public function body(object $layout): array
     {
@@ -38,7 +40,7 @@ final readonly class PageRequest
                 'content' => $layout,
                 'collision' => ['contentHash' => $this->contentHash],
             ])),
-            'overwrite' => false,
+            'overwrite' => $this->overwrite,
         ];
     }
 }
