@@ -245,6 +245,8 @@ for label, value in ENCODED:
 status, item, _ = save_item(title='a < b, <3 and "quotes"', content="<p>1 &lt; 2 &amp; 3</p>")
 _, public = client.request(PAGE)
 check("normal signs still show", 'a < b, <3 and "quotes"' in html_lib.unescape(public) and "1 < 2 & 3" in html_lib.unescape(public), item)
+_, item, _ = save_item(title="70%cacau, 100%de", content="<p>50%ab</p>", image_alt="30%ff")
+check("a percent sign is kept", (item.get("title"), item.get("content"), item.get("image_alt")) == ("70%cacau, 100%de", "<p>50%ab</p>", "30%ff"), item)
 for value in ("javascript&#58;alert(1)", "javascript&#58alert(1)", "javascript&#58alert(1)//?:", "javascript&amp;#58;alert(1)"):
     _, item, _ = save_item(link=value)
     link = item.get("link", "")

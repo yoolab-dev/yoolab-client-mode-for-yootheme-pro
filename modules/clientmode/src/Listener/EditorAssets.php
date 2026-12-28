@@ -27,6 +27,15 @@ final class EditorAssets
         $this->metadata->set('script:clientmode', ['src' => $js, 'type' => 'module', 'version' => self::version($js)]);
     }
 
+    /** `theme.head`: YOOtheme draws the buttons of an element in the preview, a page of its own, inside that page. */
+    public function preview(): void
+    {
+        if ($this->config->get('app.isCustomizer') && $this->audience->isClient()) {
+            $css = Path::get('../../assets/preview.css', __DIR__);
+            $this->metadata->set('style:clientmode-preview', ['href' => $css, 'version' => self::version($css)]);
+        }
+    }
+
     /** From the file content: YOOtheme's own version stays the same when only this plugin is updated. */
     private static function version(string $file): string
     {

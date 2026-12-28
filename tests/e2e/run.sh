@@ -4,6 +4,7 @@
 #
 # Usage: tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54 ...]   (default: all three)
 #   Needs `bin/build.sh all 0.0.0-dev`. PW=<playwright-cli>, SHOTS=<directory for screenshots>.
+#   VERSION=<x.y.z> tests the zips of a release instead.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/../.."
@@ -15,6 +16,7 @@ targets=("$@")
 pw="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 shots="${SHOTS:-$(mktemp -d)}"
 slug=yoolab-client-mode-for-yootheme-pro
+version="${VERSION:-0.0.0-dev}"
 session=clientmode-e2e
 failed=0
 
@@ -29,10 +31,10 @@ seed() { # <target> [arguments]
 install_plugin() { # <target>
     if [[ "$1" == wordpress ]]; then
         wp rewrite structure '/%postname%/' >/dev/null
-        wp plugin install "/dist/$slug-wordpress-0.0.0-dev.zip" --force --activate >/dev/null
+        wp plugin install "/dist/$slug-wordpress-$version.zip" --force --activate >/dev/null
     else
         # The Joomla CLI refuses packages outside the site root.
-        dc exec -T -u www-data "$1" cp "/dist/$slug-joomla-0.0.0-dev.zip" tmp/clientmode.zip
+        dc exec -T -u www-data "$1" cp "/dist/$slug-joomla-$version.zip" tmp/clientmode.zip
         dc exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/clientmode.zip -n >/dev/null
     fi
 }

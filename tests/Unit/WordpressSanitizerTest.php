@@ -36,6 +36,10 @@ it('encodes quotes where a template prints the value inside an attribute', funct
         ->and(Sanitizer::sanitize('text', 'He said "hi"'))->toBe('He said "hi"');
 });
 
+it('keeps a percent sign, and the spaces of a sentence only', function (string $kind) {
+    expect(Sanitizer::sanitize($kind, " 70%cacau \n  100%de "))->toBe('70%cacau 100%de');
+})->with(['text', 'attribute']);
+
 it('refuses a link whose scheme is hidden', function () {
     expect(Sanitizer::sanitize('link', 'javascript&#58alert(1)//?:'))->toBe('')
         ->and(Sanitizer::sanitize('link', '/shop?a=1&b=2#c'))->toBe('/shop?a=1&b=2#c');

@@ -97,6 +97,20 @@ async page => {
   const visible = sel => page.locator(sel).evaluateAll(els => els.filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length);
   check('no add, copy, save or delete buttons', await visible('[class*=yo-builder-icon-add], .yo-builder-icon-copy, .yo-builder-icon-save, .yo-builder-icon-delete') === 0);
 
+  // The buttons YOOtheme shows on an element of the preview, a page inside an iframe.
+  const previewButtons = async () => {
+    for (const f of page.frames().slice(1)) {
+      const element = f.locator('[data-id="page#0-0-0-0"][data-element]');
+      if (await element.count().catch(() => 0) !== 1) continue;
+      await page.mouse.move(2, 2); await element.hover(); await wait(1000);
+      return f.locator('.yo-iconnav a, a:has(> [class*=yo-builder-button])').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.title).sort().join());
+    }
+    return 'no preview';
+  };
+  const buttons = await previewButtons();
+  check('the preview offers only what a client can do', buttons === 'Edit,Scroll into view', buttons);
+  await page.screenshot({ path: 'SHOTS/preview-buttons.png' });
+
   const box = await page.locator('[data-id="page#0-0-0-0"] .yoolab-client-icon').boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await wait(1200);
   check('a click on the pencil opens the element', /Link/i.test(await panel()), await panel());
