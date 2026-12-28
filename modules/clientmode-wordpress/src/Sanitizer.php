@@ -18,9 +18,17 @@ final class Sanitizer
             'html' => self::html($value),
             'image' => self::image($value),
             'link' => Link::clean($value),
-            'attribute' => Markup::attribute(sanitize_text_field($value)),
-            default => Markup::text(sanitize_text_field($value)),
+            'attribute' => Markup::attribute(self::plain($value)),
+            default => Markup::text(self::plain($value)),
         };
+    }
+
+    /** sanitize_text_field() without its last step, which cuts "%ca" out of "70%cacau". */
+    private static function plain(string $value): string
+    {
+        $text = wp_strip_all_tags(wp_pre_kses_less_than(wp_check_invalid_utf8($value)));
+
+        return trim((string) preg_replace('/[\r\n\t ]+/', ' ', $text));
     }
 
     /** kses keeps data-*, and UIkit turns uk-* / data-uk-* values into markup, so those go too. */

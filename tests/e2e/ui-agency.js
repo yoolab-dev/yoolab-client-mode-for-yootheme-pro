@@ -23,6 +23,18 @@ async page => {
   await page.getByText('Pages', { exact: true }).first().click(); await wait(1500);
   await page.getByRole('button', { name: 'Builder', exact: true }).click(); await wait(1500);
   check('agency keeps the structure buttons', await page.locator('.yo-builder-icon-delete').count() > 0);
+  // The buttons YOOtheme shows on an element of the preview, a page inside an iframe.
+  const previewButtons = async () => {
+    for (const f of page.frames().slice(1)) {
+      const element = f.locator('[data-id="page#0-0-0-0"][data-element]');
+      if (await element.count().catch(() => 0) !== 1) continue;
+      await page.mouse.move(2, 2); await element.hover(); await wait(1000);
+      return f.locator('.yo-iconnav a, a:has(> [class*=yo-builder-button])').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.title).sort().join());
+    }
+    return 'no preview';
+  };
+  const buttons = await previewButtons();
+  check('and all buttons of the preview', buttons === 'Add,Copy,Delete,Edit,Save in Library,Scroll into view', buttons);
   await page.locator('[data-id="page#0-0-0-1"] > a[aria-label=Edit]').click({ force: true }); await wait(1200);
   await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
   const box = page.getByText('Client can edit').locator('visible=true').locator('xpath=ancestor-or-self::label').locator('input');

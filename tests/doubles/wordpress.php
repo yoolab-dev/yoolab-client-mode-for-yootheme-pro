@@ -39,7 +39,17 @@ namespace {
         return $html;
     }
 
-    function sanitize_text_field(string $text): string
+    function wp_check_invalid_utf8(string $text): string
+    {
+        return $text;
+    }
+
+    function wp_pre_kses_less_than(string $text): string
+    {
+        return $text;
+    }
+
+    function wp_strip_all_tags(string $text): string
     {
         return trim(strip_tags($text));
     }

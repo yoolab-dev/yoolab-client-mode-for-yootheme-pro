@@ -1,0 +1,8 @@
+/*
+ * The buttons on an element in a client's preview: "Edit" and "Scroll into view" stay, what the server refuses goes.
+ * Class names of YOOtheme Pro 5.0.60: check again on every YOOtheme update.
+ */
+.yo-iconnav > li:has(> .yo-builder-icon-copy, > .yo-builder-icon-save, > .yo-builder-icon-delete),
+a:has(> [class*='yo-builder-button']) {
+    display: none !important;
+}
