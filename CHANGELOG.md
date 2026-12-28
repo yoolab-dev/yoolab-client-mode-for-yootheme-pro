@@ -2,10 +2,18 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-28
+
+Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.
+
+### Added
+
+- The agency sees next to "Client can edit" when an element is already released by the section, row, column or grid around it.
 
 ### Fixed
 
+- A line break (`<br>`) in a title stays when a client edits the title.
+- "Client can edit" is offered on pages only. In templates, the footer, menu items, widgets and modules it had no effect.
 - WordPress: the classic editor and XML-RPC say when they did not take over a client's change to a builder page. Before, the page
   kept its content without a word.
 - The log also shows what the block editor and the revision screen refused, and a client's save only once YOOtheme has stored it.

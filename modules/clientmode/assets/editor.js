@@ -2,10 +2,11 @@
  * YOOtheme's builder list, Client Mode side. Comfort only: the server decides what is saved.
  *
  * - Everybody: a pencil on the elements a client can edit, through YOOtheme's own `statusIconsNode` event.
+ * - The agency: "Client can edit" only where clients get to, and a word about an element released by what is around it.
  * - Clients (`.yoolab-client` on <html>, see editor.css): elements they cannot edit are grey with a lock, no drag and
  *   drop, and a refused save says why.
  *
- * Internal YOOtheme API (event bus, `statusIconsNode`, `statusesNode`, `Builder.path`): checked with 5.0.60. When it
+ * Internal YOOtheme API (event bus, `statusIconsNode`, `statusesNode`, `prepareFields`, `Builder.path`, `Builder.prefix`): checked with 5.0.60. When it
  * changes the icons go away; nothing else does.
  */
 const MARK = 'yoolab_client';
@@ -60,7 +61,29 @@ function showsIcon(node, builder) {
     return builder?.type?.(node)?.element ? editable(node, builder) : Boolean(node?.props?.[MARK]);
 }
 
+// Clients work on pages only: not on templates, the footer, menu items or modules and widgets.
+const onPage = (builder) => builder?.prefix === 'page#';
+
+function explainMark({ origin } = {}, fields) {
+    const { builder, node } = origin ?? {};
+    const at = Array.isArray(fields) ? fields.findIndex((field) => field.name === MARK) : -1;
+    if (at < 0 || !node || !builder?.path) {
+        return;
+    }
+    if (!onPage(builder)) {
+        fields.splice(at, 1);
+        return;
+    }
+    const parent = builder.path(node).slice(1).find((n) => n.props?.[MARK]);
+    if (parent) {
+        fields[at].description = `Already released: "Client can edit" is ticked on the ${builder.type(parent)?.title ?? 'element'} around it.`;
+    }
+}
+
 function icon(node, builder) {
+    if (!onPage(builder)) {
+        return null;
+    }
     if (showsIcon(node, builder)) {
         return ReleasedIcon;
     }
@@ -75,6 +98,8 @@ function attach(bus) {
     if (client) {
         bus.on('statusesNode', ({ origin, result = [] } = {}, node) =>
             editable(node, origin?.Builder) ? result : [...result, 'yoolab-locked']);
+    } else {
+        bus.on('prepareFields', explainMark);
     }
 }
 

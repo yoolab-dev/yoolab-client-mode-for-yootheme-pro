@@ -125,6 +125,7 @@ ENCODED = (
     ("hexadecimal", ATTACK.replace("<", "&#x3C;")),
     ("numeric, no semicolon", ATTACK.replace("<", "&#60")),
     ("nested numeric", ATTACK.replace("<", "&amp;#60;")),
+    ("after a line break", "One<br>" + html_lib.escape(ATTACK)),
     ("split by a tag", "&l<b></b>t;img src=x onerror=alert({})&gt;"),
 )
 
@@ -172,6 +173,12 @@ check("inherited grid item saved", "New item" in public)
 check("agency HTML kept byte for byte", 'onclick=\\"void 0\\"' in stored(), stored())
 load(client)
 check("editor-only flag is not stored", "yoolab_client_open" not in stored())
+
+p = load(client)
+column(p, 1)[1]["children"][0]["props"]["title"] = "One<br>two<br />three <i>four</i>"
+status, _ = client.save(p)
+_, public = client.request(PAGE)
+check("line breaks of a title stay, other tags go", status == 200 and "One<br>two<br>three four" in public, status)
 
 print("\n# Everything else is dropped")
 PID = reset(); page = load(client); base = tree(stored())

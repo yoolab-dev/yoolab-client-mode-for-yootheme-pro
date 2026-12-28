@@ -98,6 +98,8 @@ $run('UPDATE #__guidedtours SET autostart = 0');
 $style = $db->setQuery("SELECT id, params FROM #__template_styles WHERE template = 'yootheme' AND client_id = 0 ORDER BY id")->loadObject();
 $params = json_decode($style->params, true) ?: [];
 $config = json_decode($params['config'] ?? '{}', true) ?: [];
+// For ui-agency.js: a builder where clients never get to.
+$config['footer']['content'] = json_decode('{"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"text","props":{"content":"Lab footer"}}]}]}]}]}', true);
 $params['config'] = json_encode(['page_category' => 2, 'yootheme_apikey' => 'SENTINEL-API-KEY', 'google_maps' => 'SENTINEL-MAPS'] + $config);
 $run('UPDATE #__template_styles SET params = ' . $db->quote(json_encode($params)) . ' WHERE id = ' . (int) $style->id);
 

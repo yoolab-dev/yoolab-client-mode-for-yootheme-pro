@@ -40,6 +40,8 @@ async page => {
   const box = page.getByText('Client can edit').locator('visible=true').locator('xpath=ancestor-or-self::label').locator('input');
   check('checkbox in the Advanced tab', await box.count() === 1, await box.count());
   await page.screenshot({ path: 'SHOTS/agency.png' });
+  const hint = page.getByText('Already released: "Client can edit" is ticked on the Section around it.').locator('visible=true');
+  check('no word about a release from above where there is none', await hint.count() === 0);
   await box.check(); await wait(1200);
   await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
   const icons = await page.locator('.yo-builder .yoolab-client-icon').count();
@@ -47,11 +49,25 @@ async page => {
   check('the pencil shows what is released, at once', icons === 6 && await page.locator('[data-id="page#0-0-0-1"] .yoolab-client-icon').count() === 1, icons);
   check('no dimming for the agency', await page.locator('.yo-builder-element-status-yoolab-locked').count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-tree.png' });
+  await page.locator('[data-id="page#1-0-0-0"] > a[aria-label=Edit]').click({ force: true }); await wait(1200);
+  await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
+  check('an element released by its section says so', await hint.count() === 1);
+  await page.screenshot({ path: 'SHOTS/agency-inherited.png' });
+  await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
   await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
   const plain = joomla ? `${base}/index.php?option=com_content&view=article&id=PLAIN` : `${base}/?page_id=PLAIN`;
   await page.goto(`${base}${customizer.replace(/&site=.*/, '')}&section=builder&site=${encodeURIComponent(plain)}`); await wait(4000);
   check('a page without a layout: the agency can create one', await page.getByRole('button', { name: 'New Layout' }).locator('visible=true').count() === 1
     && await page.getByRole('button', { name: 'Library' }).locator('visible=true').count() === 1 && await page.getByText('nothing you can edit').count() === 0);
+  // Clients never get to the footer, so there is nothing to release.
+  await page.goto(base + customizer); await wait(4000);
+  await page.getByText('Layout', { exact: true }).first().click(); await wait(800);
+  await page.getByText('Footer', { exact: true }).locator('visible=true').last().click(); await wait(1200);
+  await page.locator('.yo-builder-section').locator('visible=true').first().hover();
+  await page.locator('.yo-builder-nav-section .yo-builder-icon-edit').locator('visible=true').first().click(); await wait(1200);
+  await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
+  check('the footer has no "Client can edit"', await page.getByText('Name', { exact: true }).locator('visible=true').count() > 0 && await page.getByText('Client can edit').locator('visible=true').count() === 0);
+  await page.screenshot({ path: 'SHOTS/agency-footer.png' });
   check('no script errors', errs.length === 0, errs.join(' | '));
   page.off('pageerror', onError);
   return results.join('\n');
