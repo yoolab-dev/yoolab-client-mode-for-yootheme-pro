@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Accessibility of the client's editor: elements a client cannot edit carry a lock with a name for screen readers and stay
+  readable, instead of only being paler; help texts have enough contrast; the panel of an element shows its title; a finger
+  scrolls the list on touch screens.
+
 ## [0.1.0] - 2026-12-28
 
 First release, for WordPress and Joomla. Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.

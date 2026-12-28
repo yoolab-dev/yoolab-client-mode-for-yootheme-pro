@@ -2,8 +2,8 @@
  * YOOtheme's builder list, Client Mode side. Comfort only: the server decides what is saved.
  *
  * - Everybody: a pencil on the elements a client can edit, through YOOtheme's own `statusIconsNode` event.
- * - Clients (`.yoolab-client` on <html>, see editor.css): elements they cannot edit are dimmed, no drag and drop, and a
- *   refused save says why.
+ * - Clients (`.yoolab-client` on <html>, see editor.css): elements they cannot edit are grey with a lock, no drag and
+ *   drop, and a refused save says why.
  *
  * Internal YOOtheme API (event bus, `statusIconsNode`, `statusesNode`, `Builder.path`): checked with 5.0.60. When it
  * changes the icons go away; nothing else does.
@@ -25,6 +25,15 @@ const ReleasedIcon = {
             attrs: client ? attrs : { ...attrs, title, 'uk-tooltip': `delay: 500; pos: ${this.tooltipDirection}` },
         });
     },
+};
+
+// For clients only. Like the pencil: a click opens the element, whose panel says the same.
+const LockedIcon = {
+    name: 'YoolabClientLocked',
+    render: (h) => h('span', {
+        staticClass: 'yoolab-client-icon yoolab-client-icon-locked',
+        attrs: { role: 'img', 'aria-label': 'Managed by your agency' },
+    }),
 };
 
 function released(node, builder) {
@@ -51,9 +60,18 @@ function showsIcon(node, builder) {
     return builder?.type?.(node)?.element ? editable(node, builder) : Boolean(node?.props?.[MARK]);
 }
 
+function icon(node, builder) {
+    if (showsIcon(node, builder)) {
+        return ReleasedIcon;
+    }
+    return client && builder?.type?.(node)?.element ? LockedIcon : null;
+}
+
 function attach(bus) {
-    bus.on('statusIconsNode', ({ origin, result = [] } = {}, node) =>
-        showsIcon(node, origin?.Builder) ? [...result, { component: ReleasedIcon }] : result);
+    bus.on('statusIconsNode', ({ origin, result = [] } = {}, node) => {
+        const component = icon(node, origin?.Builder);
+        return component ? [...result, { component }] : result;
+    });
     if (client) {
         bus.on('statusesNode', ({ origin, result = [] } = {}, node) =>
             editable(node, origin?.Builder) ? result : [...result, 'yoolab-locked']);

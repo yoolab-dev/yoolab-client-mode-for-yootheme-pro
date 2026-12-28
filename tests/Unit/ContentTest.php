@@ -50,6 +50,7 @@ it('gives the agency a tab of its own where there is no Advanced tab', function 
 it('gives a client the content fields only, without dynamic content', function () use ($type) {
     $out = ElementType::filter($type(), true);
     expect(array_keys($out['fields']))->toBe(['content', 'items', '_yoolab_client_locked'])
+        ->and($out['fieldset']['default'])->toBe(['type' => 'tabs', 'fields' => [['title' => 'Content', 'fields' => array_keys($out['fields'])]]])
         ->and($out['fields']['content'])->not->toHaveKey('source')
         ->and($out['fields']['content']['show'])->toBe('yoolab_client_open && !yoolab_client_bound_content && (x)');
 });
