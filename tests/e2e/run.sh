@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end suite on the lab (tests/e2e/lab/setup.sh first): installs the built zip, then runs the server checks
-# (attack.py) and the browser flows (ui-client.js, ui-agency.js).
+# (attack.py) and the browser flows (ui-client.js, ui-agency.js, ui-visitor.js).
 #
 # Usage: tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54 ...]   (default: all three)
 #   Needs `bin/build.sh all 0.0.0-dev`. PW=<playwright-cli>, SHOTS=<directory for screenshots>.
@@ -40,8 +40,9 @@ install_plugin() { # <target>
 browser() { # <target> <port>
     local target="$1" port="$2" style=0 flow id out
     [[ "$target" == wordpress ]] || style="$(seed "$target" style)"
-    for flow in client agency; do
+    for flow in client agency visitor; do
         id="$(seed "$target" | tail -1)"
+        [[ "$flow" != visitor ]] || python3 "$here/attack.py" "$target" plant || failed=1
         sed "s/'CMS'/'$target'/; s/PORT/$port/; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" >"$shots/$target-$flow.js"
         echo "== $target, browser, $flow"
         out="$("$pw" -s="$session" --raw run-code --filename="$shots/$target-$flow.js" 2>&1 | sed 's/\\n/\n/g; s/^"//; s/"$//')"

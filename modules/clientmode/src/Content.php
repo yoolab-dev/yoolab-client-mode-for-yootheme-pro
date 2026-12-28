@@ -12,10 +12,10 @@ final class Content
     /** Raw-code elements: never editable by a client, marked or not. */
     private const array CODE_TYPES = ['html', 'code'];
 
-    private const array TEXT_FIELDS = [
-        'title', 'meta', 'content', 'link_text', 'link_aria_label', 'image_alt', 'background_image_alt',
-        'label', 'author', 'footer', 'video_title',
-    ];
+    private const array TEXT_FIELDS = ['title', 'meta', 'content', 'link_text', 'label', 'author', 'footer'];
+
+    /** Texts the templates print inside an HTML attribute, some of them without encoding quotes. */
+    public const array ATTRIBUTE_FIELDS = ['link_aria_label', 'image_alt', 'background_image_alt'];
 
     private const array IMAGE_FIELDS = ['image', 'hover_image', 'thumbnail', 'background_image'];
 
@@ -33,6 +33,7 @@ final class Content
             'text' => match (true) {
                 $name === 'link' => 'link',
                 in_array($name, self::TEXT_FIELDS, true) => 'text',
+                in_array($name, self::ATTRIBUTE_FIELDS, true) => 'attribute',
                 default => null,
             },
             default => null,
@@ -53,7 +54,8 @@ final class Content
             }
         }
 
-        return $kinds;
+        // A screen reader label alone (Video) is nothing a client would look for: the element stays with the agency.
+        return array_keys($kinds) === ['link_aria_label'] ? [] : $kinds;
     }
 
     /** @param \Closure(string $kind, string $value): string $sanitize */

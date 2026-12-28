@@ -41,13 +41,22 @@ final class PreviewGuard
         }
         JoomlaAudience::$previewer = $user;
 
-        $data = json_decode((string) base64_decode((string) $input->post->getBase64('customizer', ''), true), true);
+        // Always replaced, also when it cannot be read here: YOOtheme could still read it.
+        $data = json_decode((string) base64_decode((string) $input->post->getBase64('customizer', '')), true);
+        $page = is_array($data) && is_array($data['page'] ?? null) ? ['page' => $data['page']] : [];
         $keep = ['config' => [], 'admin' => true, 'user_id' => $userId];
-        if (is_array($data)) {
-            $page = is_array($data['page'] ?? null) ? ['page' => $data['page']] : [];
-            $input->post->set('customizer', base64_encode((string) json_encode($keep + $page)));
-        }
+        $input->post->set('customizer', base64_encode((string) json_encode($keep + $page)));
         $app->getSession()->set('yootheme_session', $keep);
+    }
+
+    /** `theme.init`, after LoadCustomizerSession: whatever it read, no template or module reaches a client's preview. */
+    public static function keepPage(): void
+    {
+        $config = app(Config::class);
+        $sent = JoomlaAudience::$previewer === null ? null : $config->get('req.customizer');
+        if (is_array($sent)) {
+            $config->set('req.customizer', array_intersect_key($sent, ['page' => 1, 'admin' => 1, 'user_id' => 1]));
+        }
     }
 
     /**

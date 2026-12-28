@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ClientMode\LayoutMerger;
+use ClientMode\Markup;
 use ClientMode\StructureChanged;
 
 function node(string $type, array $props = [], array $children = [], array $extra = []): stdClass
@@ -58,6 +59,25 @@ it('keeps values filled by dynamic content', function () {
         ->and($merger->refused)->toBe(['0.content']);
 });
 
+it('keeps the stored value when the new one is refused, and remembers why', function (string $kind, string $value, string $message) {
+    $merger = new LayoutMerger(static fn(): array => ['image' => $kind], static fn(): string => '');
+    $out = $merger->merge(node('image', ['image' => 'images/a.jpg', 'yoolab_client' => true]), node('image', ['image' => $value]));
+    expect($out->props->image)->toBe('images/a.jpg')
+        ->and($merger->changed)->toBe(0)
+        ->and($merger->refused)->toBe(['0.image'])
+        ->and($merger->rejected?->getMessage())->toStartWith('Not saved.')->toContain($message);
+})->with([
+    ['image', 'https://example.test/x.jpg', "media library"],
+    ['link', 'ftp://example.test', 'ftp://example.test'],
+    ['html', '<script></script>', 'code that is not allowed'],
+]);
+
+it('lets a client clear a value', function () {
+    $merger = new LayoutMerger(static fn(): array => ['image' => 'image'], static fn(): string => '');
+    $out = $merger->merge(node('image', ['image' => 'images/a.jpg', 'yoolab_client' => true]), node('image', ['image' => '']));
+    expect($out->props->image)->toBe('')->and($merger->rejected)->toBeNull();
+});
+
 it('refuses values that are not text', function () {
     $out = merger()->merge(node('headline', ['content' => 'a', 'yoolab_client' => true]), node('headline', ['content' => ['x']]));
     expect($out->props->content)->toBe('a');
@@ -81,4 +101,21 @@ it('tells the editor what is released without exposing the source', function () 
     expect($child->props->yoolab_client_open)->toBeTrue()
         ->and($child->props->yoolab_client_bound_content)->toBeTrue()
         ->and(isset($child->source))->toBeFalse();
+});
+
+it('shows a client the quotes of an attribute text as typed, and takes them back unchanged', function () {
+    $merger = new LayoutMerger(
+        static fn(string $type): array => ['image_alt' => 'attribute'],
+        static fn(string $kind, string $value): string => Markup::attribute($value),
+    );
+    $tree = static fn(): stdClass => node('grid', [], [
+        node('image', ['image_alt' => 'say &quot;hi&quot;', 'yoolab_client' => true]),
+        node('image', ['image_alt' => 'say &quot;hi&quot;']),
+    ]);
+    $seen = LayoutMerger::annotate($tree());
+    expect($seen->children[0]->props->image_alt)->toBe('say "hi"')
+        ->and($seen->children[1]->props->image_alt)->toBe('say &quot;hi&quot;');
+
+    $merger->merge($tree(), $seen);
+    expect($merger->changed)->toBe(0)->and($merger->refused)->toBe([]);
 });

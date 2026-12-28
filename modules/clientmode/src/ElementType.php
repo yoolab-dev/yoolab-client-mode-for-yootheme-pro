@@ -7,6 +7,10 @@ namespace ClientMode;
 /** The editor's field definitions, per audience. */
 final class ElementType
 {
+    public const FIELDS = 'yoolab_client_fields';
+
+    public const ITEMS = 'yoolab_client_items';
+
     /**
      * `builder.type|filter`: the agency gets one checkbox per element; the client keeps the content fields only.
      *
@@ -18,6 +22,13 @@ final class ElementType
         if (!isset($type['fieldset']['default']['fields'])) {
             return $type;
         }
+
+        // For the pencil in the builder list (editor.js): no pencil where there is nothing to edit.
+        $type[self::FIELDS] = array_keys(Content::fields($type));
+        $type[self::ITEMS] = array_filter(
+            $type['fields'] ?? [],
+            static fn(mixed $field): bool => is_array($field) && ($field['type'] ?? '') === 'content-items',
+        ) !== [];
 
         return $client ? self::clientType($type) : self::agencyType($type);
     }

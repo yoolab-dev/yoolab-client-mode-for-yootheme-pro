@@ -11,7 +11,8 @@ it('knows what is content', function (string $type, string $name, array $field, 
     ['headline', 'content', ['type' => 'editor'], 'html'],
     ['headline', 'link', ['type' => 'link'], 'link'],
     ['image', 'image', ['type' => 'image'], 'image'],
-    ['image', 'image_alt', [], 'text'],
+    ['image', 'image_alt', [], 'attribute'],
+    ['image', 'title', [], 'text'],
     ['headline', 'id', [], null],
     ['headline', 'class', [], null],
     ['headline', 'attributes', ['type' => 'textarea'], null],
@@ -51,6 +52,15 @@ it('gives a client the content fields only, without dynamic content', function (
     expect(array_keys($out['fields']))->toBe(['content', 'items', '_yoolab_client_locked'])
         ->and($out['fields']['content'])->not->toHaveKey('source')
         ->and($out['fields']['content']['show'])->toBe('yoolab_client_open && !yoolab_client_bound_content && (x)');
+});
+
+it('tells the builder list what can be edited', function () use ($type) {
+    $video = ['name' => 'video', 'fields' => ['video' => ['type' => 'video'], 'video_title' => [], 'link_aria_label' => []]] + $type();
+    foreach ([true, false] as $client) {
+        $out = ElementType::filter($type(), $client);
+        expect($out[ElementType::FIELDS])->toBe(['content'])->and($out[ElementType::ITEMS])->toBeTrue()
+            ->and(ElementType::filter($video, $client)[ElementType::FIELDS])->toBe([]);
+    }
 });
 
 it('leaves types without fields alone', function () {

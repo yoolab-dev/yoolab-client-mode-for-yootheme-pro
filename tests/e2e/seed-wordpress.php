@@ -72,6 +72,8 @@ if (is_wp_error($id)) {
     fwrite(STDERR, $id->get_error_message() . "\n");
     exit(1);
 }
+// An earlier test may have left the page open in the block editor.
+delete_post_meta($id, '_edit_lock');
 // A sentinel secret, to prove the client never receives theme settings.
 $config = json_decode((string) get_theme_mod('config', '{}'), true) ?: [];
 $config['yootheme_apikey'] = 'SENTINEL-API-KEY';

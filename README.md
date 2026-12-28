@@ -23,18 +23,22 @@ Without YOOtheme Pro the plugin does nothing. With an older version, clients can
 
 ## Set up
 
+**0. Install.** WordPress: Plugins → Add New → Upload Plugin, then activate. Joomla: System → Install → Extensions, then enable
+*System - Yoolab Client Mode for YOOtheme Pro* under System → Plugins.
+
 **1. Say who is a client.**
 
 | CMS | Where |
 |---|---|
-| WordPress | Give the person the role **Editor**, then tick **Client Mode** on Users → Edit (or Add New). It is the capability `yoolab_client_mode`, so a role editor can give it to a whole role |
+| WordPress | Give the person the role **Editor**, then tick **This user is a client** on Users → Edit (or Add New). It is the capability `yoolab_client_mode`, so a role editor can give it to a whole role |
 | Joomla | Create a user group below **Manager**, choose it in System → Plugins → *System - Yoolab Client Mode for YOOtheme Pro* → **Client groups**, and put the person in it |
 
 People who manage the theme (WordPress `edit_theme_options`; Joomla Super Users and administrators of the
 templates component) are never clients, whatever is ticked.
 
 **2. Release the content.** In the builder, open an element and tick **Advanced → Client can edit**. On a section, row,
-column or grid it covers everything inside. Nothing is released until you do this. A pencil marks what is released.
+column or grid it covers everything inside; a single grid item can be released on its own. Nothing is released until you do this.
+A pencil marks what is released and has something a client can change.
 
 **3. Tell the client where to start: "Edit content".**
 
@@ -54,18 +58,29 @@ A client's save goes live at once. There is no approval step.
 | Edit the pages they may already edit in the CMS | Open templates, header, footer, menus, the library or the theme settings |
 | | Edit HTML and Code elements, even when released |
 
-Text is cleaned on save: no scripts, and no `uk-*` attributes. Images must come from the site's own media folder.
+Text is cleaned on save: no scripts, and no `uk-*` attributes. Images must come from the site's own media folder. Links may
+be pages of the site, web addresses, `mailto:`, `tel:`, `sms:` and `whatsapp:`. An image or link that is not allowed is
+refused with a message, and the page keeps the old one.
+
+**Stays with you, even when released:** the Video, Countdown, Newsletter, Search, Menu, Breadcrumbs, module, HTML and
+Code elements, video files and posters, table column headings, map addresses, icons, and fields filled by dynamic content.
 
 ### Good to know
 
 - **Joomla's Manager group.** By default it can open YOOtheme's whole customizer, API key included. That is how Joomla and
   YOOtheme set it up. A Manager in a client group is limited by this plugin; any other Manager is not.
-- **The mark is part of the element.** Copy a released element, or save it to the library, and the copy is released too.
+- **The mark is part of the element.** Copy an element that is ticked itself, or save it to the library, and the copy is released
+  too. An element released only through its section, row, column or grid loses that when you move it elsewhere.
 - **Deactivating the plugin** gives clients back their plain CMS rights. On WordPress an Editor can then
   replace a builder page through the block editor; on Joomla a Manager gets the whole customizer.
 - **Only builder pages are guarded.** Other posts and articles, and actions such as moving a page to the trash,
   follow the person's normal role.
-- **You change the structure while a client has the page open:** the client's save is refused. They reload and edit again.
+- **You save a page while a client has it open:** YOOtheme tells the client that the page has been updated. **Save** there puts the
+  client's released texts, images and links into your newer version, and nothing else. If you added, moved or removed elements,
+  the save is refused with a message: the client copies the new texts, reloads and enters them again.
+- **Copying a builder page and restoring an earlier version** are for you only. A client who tries gets a message that says so. The same
+  goes for typing into the CMS's own editor on a builder page; its title and other fields still save.
+- **Unticking a client** gives that person the plain rights of their role again, over builder pages too.
 
 ## How it works
 

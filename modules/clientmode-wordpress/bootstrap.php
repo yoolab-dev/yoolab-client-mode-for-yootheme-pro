@@ -19,6 +19,8 @@ return [
     ],
     'filters' => [
         'wp_insert_post_data' => [ContentGuard::class => ['handle', PHP_INT_MAX, 2]],
+        // Media have a filter of their own.
+        'wp_insert_attachment_data' => [ContentGuard::class => ['handle', PHP_INT_MAX, 2]],
         // Around YOOtheme's own listener (-10).
         'theme_mod_config' => [PreviewGuard::class => [['rememberConfig', -11], ['dropSettings', -9]]],
         // Around YOOtheme's page renderer (10).
@@ -30,6 +32,9 @@ return [
     'actions' => [
         'admin_footer' => [EditorSession::class => ['scrub', 9], Entry::class => ['editorBox', 11]],
         'wp_footer' => [EditorSession::class => ['scrub', 4]],
+        'rest_api_init' => [ContentGuard::class => 'restTypes'],
+        'enqueue_block_editor_assets' => [ContentGuard::class => 'editorNotice'],
+        'load-revision.php' => [ContentGuard::class => 'restore'],
         'admin_menu' => [Entry::class => 'menu'],
         'admin_bar_menu' => [Entry::class => ['adminBar', 81]],
         'edit_user_profile' => [UserField::class => 'render'],

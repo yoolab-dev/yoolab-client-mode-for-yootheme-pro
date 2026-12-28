@@ -7,11 +7,13 @@ namespace ClientMode\Wordpress;
 defined('ABSPATH') || exit;
 
 use ClientMode\Log;
+use ClientMode\Refusal;
 use YOOtheme\Builder\Wordpress\PostHelper;
 
 /**
- * `wp_insert_post_data`: the block editor, REST, XML-RPC and Quick Edit all write post_content directly, and YOOtheme
- * turns kses off for anything that carries a layout. A client changes layouts through RouteGuard only.
+ * `wp_insert_post_data` and `wp_insert_attachment_data`: the block editor, the media library, REST, XML-RPC and Quick
+ * Edit all write post_content directly, and YOOtheme turns kses off for anything that carries a layout. A client
+ * changes layouts through RouteGuard only.
  */
 final class ContentGuard
 {
@@ -29,11 +31,16 @@ final class ContentGuard
             return $data;
         }
         $id = ($data['post_type'] ?? '') === 'revision' ? (int) ($data['post_parent'] ?? 0) : (int) ($postarr['ID'] ?? 0);
+        $content = (string) wp_unslash((string) ($data['post_content'] ?? ''));
         if ($id > 0 && $id === self::$saving) {
-            return $data;
+            if (self::onlyRebuilt($content)) {
+                return $data;
+            }
+            Log::write('WARN', 'layout_refused', ['page' => $id, 'user' => get_current_user_id()]);
+            // Stop here too: keeping the stored page would look like a save.
+            wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
         }
 
-        $content = (string) wp_unslash((string) ($data['post_content'] ?? ''));
         $stored = $id > 0 ? (string) get_post_field('post_content', $id, 'raw') : '';
         if (PostHelper::matchContent($stored) !== null) {
             if ($content !== $stored) {
@@ -42,9 +49,109 @@ final class ContentGuard
             $data['post_content'] = wp_slash($stored);
         } elseif (PostHelper::matchContent($content) !== null) {
             Log::write('WARN', 'layout_refused', ['page' => $id, 'user' => get_current_user_id()]);
-            $data['post_content'] = '';
+            // Stop here: storing the page without its layout would look like a successful copy.
+            wp_die(esc_html(Refusal::COPY), '', ['response' => 403, 'back_link' => true]);
         }
 
         return $data;
+    }
+
+    /** `rest_api_init`: the block editor shows the message of a REST error, so say no before handle() keeps the content. */
+    public static function restTypes(): void
+    {
+        foreach (get_post_types(['show_in_rest' => true]) as $type) {
+            add_filter("rest_pre_insert_{$type}", self::rest(...), PHP_INT_MAX, 2);
+        }
+    }
+
+    /**
+     * `rest_pre_insert_<type>`.
+     *
+     * @param \stdClass|\WP_Error $post
+     * @param \WP_REST_Request<array<string, mixed>> $request
+     * @return \stdClass|\WP_Error
+     */
+    public static function rest($post, $request)
+    {
+        // Autosaves cannot handle an error here; handle() keeps the stored content for them.
+        if ($post instanceof \WP_Error || !isset($post->post_content) || str_ends_with($request->get_route(), '/autosaves') || !WordpressAudience::current()) {
+            return $post;
+        }
+        $message = self::refusal((int) ($post->ID ?? 0), (string) $post->post_content);
+
+        return $message === null ? $post : new \WP_Error('yoolab_client_mode', $message, ['status' => 403]);
+    }
+
+    /**
+     * `enqueue_block_editor_assets`: the block editor hides the reason of a refused save behind "Show details", and after a
+     * restore it asks to save again. Shows the reason instead, and takes the refused content back: the editor sends it
+     * along with every later save, a new title included.
+     */
+    public static function editorNotice(): void
+    {
+        if (!WordpressAudience::current()) {
+            return;
+        }
+        wp_add_inline_script('wp-editor', <<<'JS'
+            wp.apiFetch.use((options, next) => next(options).catch((error) => {
+                if (error?.code === 'yoolab_client_mode') {
+                    // After the editor's own notices.
+                    setTimeout(() => {
+                        const { dispatch, select } = wp.data;
+                        const notices = dispatch('core/notices');
+                        ['editor-save', 'editor-revision-restore-failed'].forEach((id) => notices.removeNotice(id));
+                        notices.createErrorNotice(error.message, { id: 'yoolab-client-mode' });
+                        const { content } = select('core/editor').getCurrentPost();
+                        if (/<!--\s*\{/.test(content)) {
+                            dispatch('core/editor').editPost({ blocks: undefined, content });
+                        }
+                    }, 300);
+                }
+                throw error;
+            }));
+            JS);
+    }
+
+    /** `load-revision.php`: WordPress' own revision screen reports a restore as done whatever was stored. */
+    public static function restore(): void
+    {
+        // Reading only; WordPress checks the nonce before it restores.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $revision = ($_REQUEST['action'] ?? '') === 'restore' ? wp_get_post_revision(absint($_REQUEST['revision'] ?? 0)) : null;
+        if (!$revision instanceof \WP_Post || !WordpressAudience::current()) {
+            return;
+        }
+        $message = self::refusal($revision->post_parent, $revision->post_content);
+        if ($message !== null) {
+            wp_die(esc_html($message), '', ['response' => 403, 'back_link' => true]);
+        }
+    }
+
+    /**
+     * Compares the layouts, not the whole content: editors reformat the text around the layout, and saving a new title
+     * must keep working.
+     */
+    private static function refusal(int $id, string $content): ?string
+    {
+        $stored = $id > 0 ? PostHelper::matchContent((string) get_post_field('post_content', $id, 'raw')) : null;
+        $layout = PostHelper::matchContent($content);
+
+        return match (true) {
+            Refusal::sameLayout($layout, $stored) => null,
+            $stored === null => Refusal::COPY,
+            default => Refusal::CONTENT,
+        };
+    }
+
+    /**
+     * YOOtheme writes the rebuilt layout on the last line and reads the first one it finds: a layout inside the text
+     * above would win.
+     */
+    private static function onlyRebuilt(string $content): bool
+    {
+        $content = rtrim($content);
+        $rebuilt = PostHelper::matchContent(substr($content, (int) strrpos($content, "\n")));
+
+        return $rebuilt !== null && $rebuilt === PostHelper::matchContent($content);
     }
 }

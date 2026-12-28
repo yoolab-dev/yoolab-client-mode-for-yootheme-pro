@@ -10,6 +10,7 @@ use ClientMode\Access;
 use ClientMode\LayoutGuard;
 use ClientMode\PageRequest;
 use ClientMode\ThemeVersion;
+use ClientMode\ValueRefused;
 use YOOtheme\Builder;
 use YOOtheme\Builder\Wordpress\PostHelper;
 use YOOtheme\Config;
@@ -70,7 +71,7 @@ final class RouteGuard
 
     private function guardSave(Request $request): Request
     {
-        $page = PageRequest::decode($request->getParam('page'));
+        $page = PageRequest::decode($request->getParam('page'), $request->getParam('overwrite'));
         $post = $page === null ? null : get_post($page->id);
         if ($page === null || $post === null) {
             $request->abort(400, 'Invalid page.');
@@ -83,17 +84,21 @@ final class RouteGuard
             'Insufficient User Rights.',
         );
 
-        $layout = LayoutGuard::rebuild(
-            $this->builder,
-            PostHelper::matchContent($post->post_content),
-            $page->content,
-            Sanitizer::sanitize(...),
-            'save',
-            $page->id,
-            get_current_user_id(),
-        );
+        try {
+            $layout = LayoutGuard::rebuild(
+                $this->builder,
+                PostHelper::matchContent($post->post_content),
+                $page->content,
+                Sanitizer::sanitize(...),
+                'save',
+                $page->id,
+                get_current_user_id(),
+            );
+        } catch (ValueRefused $e) {
+            $request->abort(422, $e->getMessage());
+        }
         if ($layout === null) {
-            $request->abort(422, 'Only texts, images and links can be changed here. Please reload the page.');
+            $request->abort(422, 'Not saved. This page was changed while you had it open. Copy your new texts, reload the page and enter them again.');
         }
 
         ContentGuard::$saving = $page->id;

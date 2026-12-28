@@ -13,6 +13,7 @@ final class LayoutGuard
      * @param string|null $stored layout JSON as stored, null when the page has none
      * @param \Closure(string $kind, string $value): string $sanitize
      * @return \stdClass|null null = refuse
+     * @throws ValueRefused on a save; the preview shows the stored value instead
      */
     public static function rebuild(Builder $builder, ?string $stored, mixed $submitted, \Closure $sanitize, string $context, int $page, int $user): ?\stdClass
     {
@@ -34,6 +35,9 @@ final class LayoutGuard
             Log::write('WARN', 'values_refused', $fields + ['paths' => $merger->refused]);
         }
         if ($context === 'save') {
+            if ($merger->rejected !== null) {
+                throw $merger->rejected;
+            }
             Log::write('INFO', 'client_save', $fields + ['changed' => $merger->changed]);
         }
 
