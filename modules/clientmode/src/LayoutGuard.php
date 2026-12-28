@@ -9,6 +9,9 @@ use YOOtheme\Builder;
 /** Rebuilds what a client submitted from the stored layout, for the save and for the preview alike. */
 final class LayoutGuard
 {
+    /** @var array<string, int|string>|null the rebuilt save of this request, for logSave() */
+    private static ?array $save = null;
+
     /**
      * @param string|null $stored layout JSON as stored, null when the page has none
      * @param \Closure(string $kind, string $value): string $sanitize
@@ -38,9 +41,18 @@ final class LayoutGuard
             if ($merger->rejected !== null) {
                 throw $merger->rejected;
             }
-            Log::write('INFO', 'client_save', $fields + ['changed' => $merger->changed]);
+            self::$save = $fields + ['changed' => $merger->changed];
         }
 
         return $layout;
+    }
+
+    /** After YOOtheme's controller: it may still answer with a newer version of the page instead of saving. */
+    public static function logSave(string $answer): void
+    {
+        if (self::$save !== null && isset(json_decode($answer, true)['id'])) {
+            Log::write('INFO', 'client_save', self::$save);
+        }
+        self::$save = null;
     }
 }

@@ -46,6 +46,23 @@ def joomla(*args):
     return subprocess.run([*command, *args], capture_output=True, text=True, check=True).stdout
 
 
+def log_lines():
+    """What this plugin wrote to the PHP error log: a file on WordPress, the container's output on Joomla."""
+    command = ["logs", "--no-log-prefix", TARGET] if JOOMLA else ["exec", "-T", TARGET, "cat", "wp-content/debug.log"]
+    out = subprocess.run([*COMPOSE, *command], capture_output=True, text=True, check=True)
+    return [json.JSONDecoder().raw_decode(line[line.index("{"):])[0] for line in (out.stdout + out.stderr).splitlines() if '{"plugin":"clientmode"' in line]
+
+
+def log_size():
+    return len(log_lines())
+
+
+def log_since(mark):
+    if JOOMLA:
+        time.sleep(1)  # Docker collects the output with a delay
+    return log_lines()[mark:]
+
+
 def reset():
     if JOOMLA:
         return int(joomla().strip().splitlines()[-1])
@@ -300,10 +317,14 @@ q["content"]["children"][0]["props"]["padding"] = "large"
 status, _ = admin.save(q)
 check("agency still saves freely", status == 200 and "Agency edit" in stored(), status)
 column(keep)[0]["props"]["content"] = "Late client edit"
+mark = log_size()
 status, body = client.save(keep)
+check("no save is logged while YOOtheme asks about a newer version", "client_save" not in [x["event"] for x in log_since(mark)], log_since(mark))
 check("client is told about a newer version", "hasCollision" in body and "Agency edit" in stored(), (status, body))
 column(keep)[1]["props"]["content"] = "<p>Late unreleased edit</p>"
+mark = log_size()
 status, body = client.save(keep, overwrite=True)
+check("the save itself is logged once", [(x["page"], x["changed"]) for x in log_since(mark) if x["event"] == "client_save"] == [(PID, 1)], log_since(mark))
 raw = stored()
 check("...and can save over it, released values only", status == 200 and "hasCollision" not in body and "Late client edit" in raw
       and "Agency locked text" in raw and "Late unreleased" not in raw and '"padding":"large"' in raw, (status, body))
@@ -333,13 +354,25 @@ def wordpress_doors():
     print("\n# Around the builder: WordPress' own editor and REST API")
     PID = reset(); before = stored()
     layout = '<!-- {"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"html","props":{"content":"RESTHACK"}}]}]}]}]} -->'
+    mark = log_size()
     status, body = client.rest(f"pages/{PID}", {"content": layout})
     check("REST cannot replace a builder page, and says so", status == 403 and "Not saved." in body and stored() == before, (status, body))
+    check("...and it is in the log once", [(x["event"], x["page"]) for x in log_since(mark)] == [("content_refused", PID)], log_since(mark))
     status, body = client.rest(f"pages/{PID}", {"content": "plain text"})
     check("REST cannot remove the layout, and says so", status == 403 and "Not saved." in body and stored() == before, (status, body))
     raw = json.loads(client.rest(f"pages/{PID}?context=edit")[1])["content"]["raw"]
     status, _ = client.rest(f"pages/{PID}", {"title": "Client page", "content": raw.replace("<h1>", "<h1 class='x'>")})
     check("a title is saved even when the editor reformats the text around the layout", status == 200 and stored() == before, status)
+    xmlrpc = lambda fields: client.request("/xmlrpc.php", (  # noqa: E731
+        "<?xml version='1.0'?><methodCall><methodName>wp.editPost</methodName><params>"
+        "<param><value><int>1</int></value></param><param><value>client</value></param><param><value>yootheme-local-123</value></param>"
+        f"<param><value><int>{PID}</int></value></param><param><value><struct>"
+        + "".join(f"<member><name>{k}</name><value><string>{html_lib.escape(v)}</string></value></member>" for k, v in fields.items())
+        + "</struct></value></param></params></methodCall>").encode(), {"Content-Type": "text/xml"})
+    status, body = xmlrpc({"post_content": "plain text"})
+    check("XML-RPC cannot replace a builder page, and says so", "faultString" in body and "Not saved." in body and stored() == before, (status, body))
+    status, body = xmlrpc({"post_title": "Client page"})
+    check("XML-RPC can save a title", "<boolean>1</boolean>" in body and stored() == before, (status, body))
     status, _ = client.rest(f"pages/{PID}/autosaves", {"content": layout})
     _, revisions = client.rest(f"pages/{PID}/autosaves?context=edit")
     check("autosaves cannot carry another layout", "RESTHACK" not in revisions, status)
@@ -354,7 +387,9 @@ def wordpress_doors():
     old = [r["id"] for r in json.loads(client.rest(f"pages/{PID}/revisions?context=edit")[1]) if "Version two" not in r["content"]["raw"]][0]
     _, html = client.request(f"/wp-admin/revision.php?revision={old}")
     nonce = re.search(rf"revision={old}(?:&amp;|&|\\u0026)action=restore(?:&amp;|&|\\u0026)_wpnonce=(\w+)", html)
+    mark = log_size()
     status, body = client.request(f"/wp-admin/revision.php?revision={old}&action=restore&_wpnonce={nonce.group(1) if nonce else ''}")
+    check("...and it is in the log", [x["event"] for x in log_since(mark)] == ["content_refused"], log_since(mark))
     check("restoring a version is refused with a reason", nonce and status == 403 and "ask your agency" in body and stored() == before, (bool(nonce), status, body))
     status, body = admin.request(f"/wp-admin/revision.php?revision={old}")
     nonce = re.search(rf"revision={old}(?:&amp;|&|\\u0026)action=restore(?:&amp;|&|\\u0026)_wpnonce=(\w+)", body)

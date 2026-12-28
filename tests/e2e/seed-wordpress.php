@@ -16,6 +16,9 @@ $clientId = $client ? $client->ID : wp_insert_user([
     'role' => 'editor',
 ]);
 (new WP_User($clientId))->add_cap('yoolab_client_mode');
+// The classic editor for a browser with this cookie (ui-client.js, attack.py), as the plugin "Classic Editor" gives it.
+wp_mkdir_p(WPMU_PLUGIN_DIR);
+file_put_contents(WPMU_PLUGIN_DIR . '/lab-classic.php', "<?php\nadd_filter('use_block_editor_for_post', fn(\$use) => \$use && empty(\$_COOKIE['lab_classic']));\n");
 // An Editor who is NOT a client: must stay locked out exactly as without the plugin.
 if (!get_user_by('login', 'plain')) {
     wp_insert_user(['user_login' => 'plain', 'user_pass' => 'yootheme-local-123', 'user_email' => 'plain@example.test', 'role' => 'editor']);

@@ -17,6 +17,8 @@ use YOOtheme\Builder\Wordpress\PostHelper;
  */
 final class ContentGuard
 {
+    private const string NOTICE = 'yoolab-client-mode-refused';
+
     /** The page whose rebuilt layout is being saved in this request. */
     public static int $saving = 0;
 
@@ -45,6 +47,9 @@ final class ContentGuard
         if (PostHelper::matchContent($stored) !== null) {
             if ($content !== $stored) {
                 Log::write('WARN', 'content_refused', ['page' => $id, 'user' => get_current_user_id()]);
+                if (!Refusal::sameLayout(PostHelper::matchContent($content), PostHelper::matchContent($stored))) {
+                    self::explain();
+                }
             }
             $data['post_content'] = wp_slash($stored);
         } elseif (PostHelper::matchContent($content) !== null) {
@@ -54,6 +59,43 @@ final class ContentGuard
         }
 
         return $data;
+    }
+
+    /**
+     * The doors that would report a success. XML-RPC gets the refusal as its error; the classic editor saves the title and
+     * the other fields, and then shows it. The block editor and the revision screen were stopped before.
+     */
+    private static function explain(): void
+    {
+        if (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) {
+            wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
+        }
+        // Reading only; WordPress has checked the nonce of the form.
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (($_POST['action'] ?? '') === 'editpost') {
+            // Without WordPress' own "Page updated."
+            add_filter('redirect_post_location', static fn(string $url): string => add_query_arg(self::NOTICE, '1', remove_query_arg('message', $url)));
+        }
+    }
+
+    /** `admin_notices`, after explain(). */
+    public static function notice(): void
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if (isset($_GET[self::NOTICE]) && WordpressAudience::current()) {
+            wp_admin_notice(esc_html(Refusal::CONTENT), ['type' => 'error', 'dismissible' => true]);
+        }
+    }
+
+    /**
+     * `removable_query_args`: the notice goes away with the next reload.
+     *
+     * @param list<string> $args
+     * @return list<string>
+     */
+    public static function noticeArgument(array $args): array
+    {
+        return [...$args, self::NOTICE];
     }
 
     /** `rest_api_init`: the block editor shows the message of a REST error, so say no before handle() keeps the content. */
@@ -128,6 +170,8 @@ final class ContentGuard
     }
 
     /**
+     * The reason to refuse this content, also written to the log, or null.
+     *
      * Compares the layouts, not the whole content: editors reformat the text around the layout, and saving a new title
      * must keep working.
      */
@@ -136,11 +180,12 @@ final class ContentGuard
         $stored = $id > 0 ? PostHelper::matchContent((string) get_post_field('post_content', $id, 'raw')) : null;
         $layout = PostHelper::matchContent($content);
 
-        return match (true) {
-            Refusal::sameLayout($layout, $stored) => null,
-            $stored === null => Refusal::COPY,
-            default => Refusal::CONTENT,
-        };
+        if (Refusal::sameLayout($layout, $stored)) {
+            return null;
+        }
+        Log::write('WARN', $stored === null ? 'layout_refused' : 'content_refused', ['page' => $id, 'user' => get_current_user_id()]);
+
+        return $stored === null ? Refusal::COPY : Refusal::CONTENT;
     }
 
     /**

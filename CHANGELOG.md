@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- WordPress: the classic editor and XML-RPC say when they did not take over a client's change to a builder page. Before, the page
+  kept its content without a word.
+- The log also shows what the block editor and the revision screen refused, and a client's save only once YOOtheme has stored it.
+
 ## [0.1.1] - 2026-12-28
 
 Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.
