@@ -23,3 +23,5 @@ All notable changes to this project are documented here. Versions follow [Semant
   in a title or text shown in a lightbox, and links with a hidden `javascript:`. All are now stored as harmless text or
   refused. Text saved with an earlier development build stays as it is until it is edited: check those pages.
 - "a < b" or "<3" typed by a client no longer cuts off the rest of the text.
+- Joomla: with a malformed preview request a client could preview theme settings, templates and modules of their own,
+  scripts included. The preview now takes nothing but the page. Nothing was published this way.
