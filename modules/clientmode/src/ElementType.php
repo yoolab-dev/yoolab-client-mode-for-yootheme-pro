@@ -79,8 +79,14 @@ final class ElementType
             // No "Dynamic" button: bound values are edited where the content lives.
             unset($field['source'], $field['buttons']);
             if (!$items) {
-                $field['show'] = LayoutMerger::OPEN . ' && !' . LayoutMerger::BOUND . $name
-                    . (isset($field['show']) ? " && ({$field['show']})" : '');
+                $show = isset($field['show']) ? " && ({$field['show']})" : '';
+                $field['show'] = LayoutMerger::OPEN . ' && !' . LayoutMerger::BOUND . $name . $show;
+                // In its place, why it cannot be edited here.
+                $fields["_yoolab_client_bound_{$name}"] = array_intersect_key($field, ['label' => 1]) + [
+                    'type' => 'description',
+                    'description' => 'Filled in automatically from your site. To change it, ask your agency.',
+                    'show' => LayoutMerger::OPEN . ' && ' . LayoutMerger::BOUND . $name . $show,
+                ];
             }
             $fields[$name] = $field;
         }

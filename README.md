@@ -31,7 +31,7 @@ Without YOOtheme Pro the plugin does nothing. With an older version, clients can
 
 | CMS | Where |
 |---|---|
-| WordPress | Give the person the role **Editor**, then tick **This user is a client** on Users → Edit (or Add New). It is the capability `yoolab_client_mode`, so a role editor can give it to a whole role |
+| WordPress | Give the person the role **Editor**, then tick **This user is a client** on Users → Edit (or Add New). It is the capability `yoolab_client_mode`, so a role editor can give it to a whole role. A role that cannot edit, such as Subscriber, gets no way in |
 | Joomla | Create a user group below **Manager**, choose it in System → Plugins → *System - Yoolab Client Mode for YOOtheme Pro* → **Client groups**, and put the person in it |
 
 People who manage the theme (WordPress `edit_theme_options`; Joomla Super Users and administrators of the

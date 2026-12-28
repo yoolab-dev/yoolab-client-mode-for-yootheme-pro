@@ -2,13 +2,19 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-28
+
+Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.
 
 ### Fixed
 
 - Accessibility of the client's editor: elements a client cannot edit carry a lock with a name for screen readers and stay
   readable, instead of only being paler; help texts have enough contrast; the panel of an element shows its title; a finger
   scrolls the list on touch screens.
+- A text filled by dynamic content says so in the client's panel, instead of being missing without a word.
+- A page without a layout tells a client that there is nothing to edit. "New Layout", "Library" and "Open Templates" are gone.
+- WordPress: a client whose role cannot edit (Subscriber) no longer gets "Edit content", which led to an error page. The user
+  screen says why.
 
 ## [0.1.0] - 2026-12-28
 

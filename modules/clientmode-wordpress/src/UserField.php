@@ -40,6 +40,9 @@ final class UserField
                 esc_html__('This user is a client', 'yoolab-client-mode-for-yootheme-pro'),
                 esc_html__('Clients open the builder on the pages they may edit and change only the texts, images and links released with "Client can edit". The role must be able to edit pages, for example Editor.', 'yoolab-client-mode-for-yootheme-pro'),
             );
+            if ($checked && !$user->has_cap('edit_posts')) {
+                echo '<p><strong>' . esc_html__('This role cannot edit pages, so this user sees nothing of the builder. Choose another role, for example Editor.', 'yoolab-client-mode-for-yootheme-pro') . '</strong></p>';
+            }
         }
         echo '</td></tr></table>';
     }

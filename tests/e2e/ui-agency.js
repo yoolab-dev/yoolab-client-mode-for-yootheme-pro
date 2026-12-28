@@ -1,6 +1,6 @@
 // Agency flow: the checkbox is in the Advanced tab, is saved, and releases the element for the client.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, STYLE and SHOTS are filled in by run.sh
+  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
   const base = 'http://localhost:PORT';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   const login = joomla ? { url: '/administrator/index.php', user: '#mod-login-username', pass: '#mod-login-password', send: '#btn-login-submit' }
@@ -48,6 +48,10 @@ async page => {
   check('no dimming for the agency', await page.locator('.yo-builder-element-status-yoolab-locked').count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-tree.png' });
   await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+  const plain = joomla ? `${base}/index.php?option=com_content&view=article&id=PLAIN` : `${base}/?page_id=PLAIN`;
+  await page.goto(`${base}${customizer.replace(/&site=.*/, '')}&section=builder&site=${encodeURIComponent(plain)}`); await wait(4000);
+  check('a page without a layout: the agency can create one', await page.getByRole('button', { name: 'New Layout' }).locator('visible=true').count() === 1
+    && await page.getByRole('button', { name: 'Library' }).locator('visible=true').count() === 1 && await page.getByText('nothing you can edit').count() === 0);
   check('no script errors', errs.length === 0, errs.join(' | '));
   page.off('pageerror', onError);
   return results.join('\n');

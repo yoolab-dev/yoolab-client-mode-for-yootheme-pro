@@ -2,7 +2,8 @@
 
 /**
  * Test content for the e2e suite: one client user (role Editor), one page with marked and unmarked
- * elements. Run with `wp eval-file` (which evals the file, so no strict_types). Prints the page id; resets the page.
+ * elements. Run with `wp eval-file` (which evals the file, so no strict_types). Prints the id of a page
+ * without a layout, then the page id; resets the page.
  */
 
 defined('ABSPATH') || exit;
@@ -23,6 +24,10 @@ if (!get_user_by('login', 'plain')) {
 $author = get_user_by('login', 'client_author');
 $authorId = $author ? $author->ID : wp_insert_user(['user_login' => 'client_author', 'user_pass' => 'yootheme-local-123', 'user_email' => 'ca@example.test', 'role' => 'author']);
 (new WP_User($authorId))->add_cap('yoolab_client_mode');
+// A client whose role cannot edit anything.
+$subscriber = get_user_by('login', 'client_subscriber');
+$subscriberId = $subscriber ? $subscriber->ID : wp_insert_user(['user_login' => 'client_subscriber', 'user_pass' => 'yootheme-local-123', 'user_email' => 'cs@example.test', 'role' => 'subscriber']);
+(new WP_User($subscriberId))->add_cap('yoolab_client_mode');
 
 $el = static fn(string $type, array $props = [], array $children = [], array $extra = []): array => array_filter(
     ['type' => $type, 'props' => $props, 'children' => $children] + $extra,
@@ -78,4 +83,6 @@ delete_post_meta($id, '_edit_lock');
 $config = json_decode((string) get_theme_mod('config', '{}'), true) ?: [];
 $config['yootheme_apikey'] = 'SENTINEL-API-KEY';
 set_theme_mod('config', json_encode($config, JSON_UNESCAPED_SLASHES));
+$plain = get_page_by_path('plain-page');
+echo $plain ? $plain->ID : wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Plain page', 'post_name' => 'plain-page', 'post_content' => '<p>Plain text</p>']), "\n";
 echo $id, "\n";

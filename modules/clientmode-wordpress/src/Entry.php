@@ -56,7 +56,8 @@ final class Entry
     /** `admin_menu`: the list of pages this client can edit. */
     public static function menu(): void
     {
-        if (!WordpressAudience::current()) {
+        // Without `edit_posts` WordPress refuses the customizer: no way in that ends at an error page.
+        if (!WordpressAudience::current() || !current_user_can('edit_posts')) {
             return;
         }
         // Never the bare customizer address: YOOtheme's own menu item has it, and WordPress hides every item that shares

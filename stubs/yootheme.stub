@@ -27,6 +27,12 @@ class Config
     public function del(string $key): static {}
 }
 
+interface Translator
+{
+    /** @param string $resource path of a JSON file */
+    public function addResource($resource, ?string $locale = null): self;
+}
+
 interface Metadata
 {
     /** @param string|array<string, mixed> $value */

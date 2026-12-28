@@ -1,6 +1,6 @@
 // Client flow in YOOtheme's editor: edit a released headline and a grid item, save, try to drag.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, STYLE and SHOTS are filled in by run.sh
+  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
   const base = 'http://localhost:PORT';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   const login = joomla ? { url: '/administrator/index.php', user: '#mod-login-username', pass: '#mod-login-password', send: '#btn-login-submit' }
@@ -21,6 +21,7 @@ async page => {
   await page.goto(base + login.url);
   await page.fill(login.user, 'client'); await page.fill(login.pass, 'yootheme-local-123');
   await Promise.all([page.waitForNavigation(), page.click(login.send)]);
+  let opener = ''; // the address that opens the builder of the page
   // The way a client comes in: "Edit content" in the page list (WordPress) or in the article form (Joomla).
   if (joomla) {
     await page.goto(`${base}/administrator/index.php`);
@@ -29,7 +30,9 @@ async page => {
     await icon.click(); await wait(4000);
     check('it opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
     await page.goto(`${base}/administrator/index.php?option=com_content&task=article.edit&id=PID`); await wait(2500);
-    await page.locator('a[href*="p=customizer"]').locator('visible=true').first().click();
+    const link = page.locator('a[href*="p=customizer"]').locator('visible=true').first();
+    opener = await link.evaluate(a => a.href);
+    await link.click();
   } else {
     await page.goto(`${base}/wp-admin/`);
     await page.locator('#adminmenu').getByText('Edit content', { exact: true }).click(); await wait(4000);
@@ -81,7 +84,9 @@ async page => {
     check('and it leads to the builder', await page.locator('[data-id="page#0-0-0-0"]').isVisible(), page.url());
     await page.goto(`${base}/wp-admin/edit.php?post_type=page`);
     await page.locator('#post-PID').hover(); // row actions are off screen until then
-    await page.locator('#post-PID .row-actions .yoolab-client-mode a').click();
+    const link = page.locator('#post-PID .row-actions .yoolab-client-mode a');
+    opener = await link.evaluate(a => a.href);
+    await link.click();
   }
   await page.waitForSelector('[data-id="page#0-0-0-0"]', { state: 'visible', timeout: 20000 }).catch(() => {});
   await wait(1500);
@@ -170,7 +175,14 @@ async page => {
   check('HTML element is locked even when marked', /managed by your agency/.test(await panel()), await panel());
   await back();
 
+  await edit('0-0-0-3');
+  check('a text from dynamic content is explained, the rest can be edited', /CONTENT\s+Filled in automatically/i.test(await panel()) && /LINK\s+Enter or pick/i.test(await panel())
+    && await page.locator('.yo-sidebar-section .yo-editor').locator('visible=true').count() === 0, await panel());
+  await page.screenshot({ path: 'SHOTS/bound.png' });
+  await back();
+
   await edit('0-0-0-0');
+  check('nothing is said to be automatic where it is not', !/Filled in automatically/.test(await panel()), await panel());
   check('the panel of a released element has its title', /^headline$/i.test(await heading()), await heading());
   await page.getByText('Code', { exact: true }).last().click(); await wait(500);
   await page.locator('.CodeMirror, .cm-content, .yo-sidebar-section textarea').locator('visible=true').first().click();
@@ -231,6 +243,17 @@ async page => {
   const from = await page.locator('[data-id="page#0-0-0-0"]').boundingBox(), to = await page.locator('[data-id="page#0-0-0-2"]').boundingBox();
   await page.mouse.move(from.x + 40, from.y + 20); await page.mouse.down(); await page.mouse.move(to.x + 40, to.y + 40, { steps: 15 }); await page.mouse.up(); await wait(1000);
   check('drag does nothing', await order() === before, await order());
+
+  // A page without a layout, reached from the preview: no button that creates one, and a text that fits a client.
+  const plain = joomla ? `${base}/index.php?option=com_content&view=article&id=PLAIN` : `${base}/?page_id=PLAIN`;
+  for (const [name, address] of [['a page without a layout', plain], ['the home page', `${base}/`]]) {
+    await page.goto(opener.replace(/([?&]site=)[^&]*/, `$1${encodeURIComponent(address)}`)); await wait(4000);
+    const texts = await panel();
+    const told = /There is nothing you can edit here/.test(texts) && !/layout/i.test(texts);
+    check(`${name}: says that there is nothing to edit`, told, texts);
+    check(`${name}: no button to create one`, told && await page.locator('.yo-sidebar-section .uk-button-default').evaluateAll(els => els.filter(e => e.offsetParent).length) === 0, texts);
+    await page.screenshot({ path: 'SHOTS/nothing-here.png' });
+  }
 
   const live = await page.request.get(site).then(r => r.text());
   check('both changes are public', live.includes('Client headline') && live.includes('Client item') && live.includes('Item one') && live.includes('tel:+5511888'));
