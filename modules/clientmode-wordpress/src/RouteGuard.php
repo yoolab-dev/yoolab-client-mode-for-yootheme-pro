@@ -53,6 +53,9 @@ final class RouteGuard
             $request = $this->guardSave($request);
         }
         $response = $next($request->withAttribute('allowed', true));
+        if ($access === Access::Save) {
+            LayoutGuard::logSave((string) $response->getBody());
+        }
 
         return $access === Access::Pages ? $this->editablePages($response) : $response;
     }

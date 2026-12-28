@@ -26,6 +26,7 @@ return [
         // Around YOOtheme's page renderer (10).
         'template_include' => [PreviewGuard::class => [['rebuild', 5], ['annotate', 11]]],
         'wp_refresh_nonces' => [EditorSession::class => ['refreshTokens', 11, 2]],
+        'removable_query_args' => [ContentGuard::class => 'noticeArgument'],
         'page_row_actions' => [Entry::class => ['rowAction', 11, 2]],
         'post_row_actions' => [Entry::class => ['rowAction', 11, 2]],
     ],
@@ -35,6 +36,7 @@ return [
         'rest_api_init' => [ContentGuard::class => 'restTypes'],
         'enqueue_block_editor_assets' => [ContentGuard::class => 'editorNotice'],
         'load-revision.php' => [ContentGuard::class => 'restore'],
+        'admin_notices' => [ContentGuard::class => 'notice'],
         'admin_menu' => [Entry::class => 'menu'],
         'admin_bar_menu' => [Entry::class => ['adminBar', 81]],
         'edit_user_profile' => [UserField::class => 'render'],

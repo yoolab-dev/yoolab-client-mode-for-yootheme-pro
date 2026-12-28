@@ -55,6 +55,21 @@ async page => {
     await page.screenshot({ path: 'SHOTS/block-editor.png' });
     const again = await store({ title: 'Client page' });
     check('block editor: a title can still be saved after that', again[0] === true && again[2] === false, again);
+    // The classic editor: same rules, and WordPress would say "Page updated." after a refused text.
+    await page.context().addCookies([{ name: 'lab_classic', value: '1', url: base }]);
+    const classic = async change => {
+      await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit`); await wait(1500);
+      await page.evaluate(change);
+      await Promise.all([page.waitForNavigation(), page.locator('#publish').click()]); await wait(800);
+      return (await page.locator('#wpbody .notice, #wpbody #message').locator('visible=true').allInnerTexts()).join(' | ');
+    };
+    const titled = await classic(() => { document.querySelector('#title').value = 'Client page'; });
+    check('classic editor: a title can be saved', /Page updated/.test(titled) && !/Not saved/.test(titled), titled);
+    const typed = await classic(() => { document.querySelector('#content').value = '<p>Typed over</p>'; });
+    check('classic editor: other content is refused with a reason', /Not saved.*can only be changed with/.test(typed) && !/Page updated/.test(typed), typed);
+    check('and the reason is gone after a reload', !/refused/.test(page.url()), page.url());
+    await page.screenshot({ path: 'SHOTS/classic-editor.png' });
+    await page.context().clearCookies({ name: 'lab_classic' });
     // Compares the layouts as data: the same layout is stored with different escapes.
     const readLayout = `(raw) => { const m = /<!--\\s*(\\{[\\s\\S]*\\})\\s*-->/.exec(raw); try { return m && JSON.stringify(JSON.parse(m[1])); } catch { return null; } }`;
     const pageLayout = () => page.evaluate(async (read) => (0, eval)(read)((await window.wp.apiFetch({ path: '/wp/v2/pages/PID?context=edit&_fields=content' })).content.raw), readLayout);
