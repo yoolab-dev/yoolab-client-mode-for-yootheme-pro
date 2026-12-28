@@ -7,7 +7,7 @@ namespace ClientMode;
 /** Links a client may enter. The value is kept as typed: a relative address is how YOOtheme stores a picked page or file. */
 final class Link
 {
-    private const array SCHEMES = ['http', 'https', 'mailto', 'tel', 'sms', 'whatsapp'];
+    public const array SCHEMES = ['http', 'https', 'mailto', 'tel', 'sms', 'whatsapp'];
 
     /** @return string '' = refused */
     public static function clean(string $value): string
@@ -23,6 +23,10 @@ final class Link
         }
         // Anything before the first colon counts as a scheme, unless a path, query or anchor started earlier.
         if (preg_match('~^([^:/?#]*):~', $value, $scheme) === 1 && !in_array(strtolower($scheme[1]), self::SCHEMES, true)) {
+            return '';
+        }
+        // Character references that a browser reads without their semicolon.
+        if (!Markup::allowedUrl($value)) {
             return '';
         }
 

@@ -11,8 +11,9 @@ use ClientMode\Refusal;
 use YOOtheme\Builder\Wordpress\PostHelper;
 
 /**
- * `wp_insert_post_data`: the block editor, REST, XML-RPC and Quick Edit all write post_content directly, and YOOtheme
- * turns kses off for anything that carries a layout. A client changes layouts through RouteGuard only.
+ * `wp_insert_post_data` and `wp_insert_attachment_data`: the block editor, the media library, REST, XML-RPC and Quick
+ * Edit all write post_content directly, and YOOtheme turns kses off for anything that carries a layout. A client
+ * changes layouts through RouteGuard only.
  */
 final class ContentGuard
 {
@@ -30,11 +31,16 @@ final class ContentGuard
             return $data;
         }
         $id = ($data['post_type'] ?? '') === 'revision' ? (int) ($data['post_parent'] ?? 0) : (int) ($postarr['ID'] ?? 0);
+        $content = (string) wp_unslash((string) ($data['post_content'] ?? ''));
         if ($id > 0 && $id === self::$saving) {
-            return $data;
+            if (self::onlyRebuilt($content)) {
+                return $data;
+            }
+            Log::write('WARN', 'layout_refused', ['page' => $id, 'user' => get_current_user_id()]);
+            // Stop here too: keeping the stored page would look like a save.
+            wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
         }
 
-        $content = (string) wp_unslash((string) ($data['post_content'] ?? ''));
         $stored = $id > 0 ? (string) get_post_field('post_content', $id, 'raw') : '';
         if (PostHelper::matchContent($stored) !== null) {
             if ($content !== $stored) {
@@ -135,5 +141,17 @@ final class ContentGuard
             $stored === null => Refusal::COPY,
             default => Refusal::CONTENT,
         };
+    }
+
+    /**
+     * YOOtheme writes the rebuilt layout on the last line and reads the first one it finds: a layout inside the text
+     * above would win.
+     */
+    private static function onlyRebuilt(string $content): bool
+    {
+        $content = rtrim($content);
+        $rebuilt = PostHelper::matchContent(substr($content, (int) strrpos($content, "\n")));
+
+        return $rebuilt !== null && $rebuilt === PostHelper::matchContent($content);
     }
 }

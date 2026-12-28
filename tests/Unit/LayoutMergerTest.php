@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ClientMode\LayoutMerger;
+use ClientMode\Markup;
 use ClientMode\StructureChanged;
 
 function node(string $type, array $props = [], array $children = [], array $extra = []): stdClass
@@ -100,4 +101,21 @@ it('tells the editor what is released without exposing the source', function () 
     expect($child->props->yoolab_client_open)->toBeTrue()
         ->and($child->props->yoolab_client_bound_content)->toBeTrue()
         ->and(isset($child->source))->toBeFalse();
+});
+
+it('shows a client the quotes of an attribute text as typed, and takes them back unchanged', function () {
+    $merger = new LayoutMerger(
+        static fn(string $type): array => ['image_alt' => 'attribute'],
+        static fn(string $kind, string $value): string => Markup::attribute($value),
+    );
+    $tree = static fn(): stdClass => node('grid', [], [
+        node('image', ['image_alt' => 'say &quot;hi&quot;', 'yoolab_client' => true]),
+        node('image', ['image_alt' => 'say &quot;hi&quot;']),
+    ]);
+    $seen = LayoutMerger::annotate($tree());
+    expect($seen->children[0]->props->image_alt)->toBe('say "hi"')
+        ->and($seen->children[1]->props->image_alt)->toBe('say &quot;hi&quot;');
+
+    $merger->merge($tree(), $seen);
+    expect($merger->changed)->toBe(0)->and($merger->refused)->toBe([]);
 });

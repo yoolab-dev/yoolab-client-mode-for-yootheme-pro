@@ -18,8 +18,8 @@ return [
     'events' => [
         // Before YOOtheme's CheckUserPermission (0).
         'app.request' => [RouteGuard::class => ['@handle', 10]],
-        // Before LoadCustomizerSession (-20).
-        'theme.init' => [PreviewGuard::class => ['dropSettings', -10]],
+        // Around LoadCustomizerSession (-20).
+        'theme.init' => [PreviewGuard::class => [['dropSettings', -10], ['keepPage', -30]]],
     ],
     'actions' => [
         // Around RenderBuilderPage (10).

@@ -7,6 +7,7 @@ namespace ClientMode\Wordpress;
 defined('ABSPATH') || exit;
 
 use ClientMode\Link;
+use ClientMode\Markup;
 use WP_HTML_Tag_Processor;
 
 final class Sanitizer
@@ -17,14 +18,15 @@ final class Sanitizer
             'html' => self::html($value),
             'image' => self::image($value),
             'link' => Link::clean($value),
-            default => sanitize_text_field($value),
+            'attribute' => Markup::attribute(sanitize_text_field($value)),
+            default => Markup::text(sanitize_text_field($value)),
         };
     }
 
     /** kses keeps data-*, and UIkit turns uk-* / data-uk-* values into markup, so those go too. */
     private static function html(string $value): string
     {
-        $tags = new WP_HTML_Tag_Processor(wp_kses_post($value));
+        $tags = new WP_HTML_Tag_Processor(wp_kses_post(Markup::prepare($value)));
         while ($tags->next_tag()) {
             $names = array_merge(
                 $tags->get_attribute_names_with_prefix('uk-') ?? [],
@@ -35,11 +37,13 @@ final class Sanitizer
             }
         }
 
-        // The layout lives in an HTML comment.
-        return str_replace('-->', '--&gt;', $tags->get_updated_html());
+        return Markup::html($tags->get_updated_html());
     }
 
-    /** Only files of this site's uploads folder, as the media library returns them. */
+    /**
+     * Only files of this site's uploads folder, as the media library returns them. The address is printed as it is, in
+     * front of the layout comment: with `<` and braces it could bring a layout of its own.
+     */
     private static function image(string $value): string
     {
         if ($value === '') {
@@ -50,7 +54,8 @@ final class Sanitizer
 
         return str_starts_with($path, "{$uploads}/")
             && !str_contains($path, '..')
-            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/i', $path) === 1
+            && preg_match('/["\'<>\\\\{}\x00-\x1F\x7F]/', $path) !== 1
+            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/iD', $path) === 1
                 ? $value
                 : '';
     }

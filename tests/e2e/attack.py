@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Server-side checks: every request goes straight to the server, no editor UI.
 
-Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54]. Resets the page
-before each group. The first groups are the same for both CMSs; the last ones cover what only that CMS has.
+Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54] [plant]. Resets the
+page before each group. "plant" only leaves a client's hostile values on the page, for the browser (ui-visitor.js). The first groups are the same for both CMSs; the last ones cover what only that CMS has.
 """
 
 import base64
 import copy
+import html as html_lib
 import json
 import re
 import subprocess
@@ -70,6 +71,12 @@ class Handlers(HTMLParser):
         self.found += [name for name, value in attrs if name.startswith("on") and value != "void 0"]
 
 
+def caption(value):
+    """What the lightbox makes of a text: YOOtheme encodes it into data-caption (without encoding references again) and
+    UIkit reads that attribute back as HTML."""
+    return html_lib.unescape(re.sub(r"&(?!(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);)", "&amp;", value))
+
+
 def tree(content):
     return json.loads(re.search(r"<!--\s?({.*})\s?-->", content).group(1))
 
@@ -93,11 +100,46 @@ def strip(node, content=("content", "title", "link")):
     return node
 
 
+ATTACK = "<img src=x onerror=alert({})>"
+ENCODED = (
+    ("encoded", html_lib.escape(ATTACK)),
+    ("encoded twice", html_lib.escape(html_lib.escape(ATTACK))),
+    ("numeric", ATTACK.replace("<", "&#60;")),
+    ("hexadecimal", ATTACK.replace("<", "&#x3C;")),
+    ("numeric, no semicolon", ATTACK.replace("<", "&#60")),
+    ("nested numeric", ATTACK.replace("<", "&amp;#60;")),
+    ("split by a tag", "&l<b></b>t;img src=x onerror=alert({})&gt;"),
+)
+
+
+def plant():
+    """The agency builds a lightbox gallery with one item per attack, a client fills it in. Every attack alerts its own number."""
+    admin = Session("admin")
+    p = load(admin)
+    grid = column(p, 1)[1]
+    grid["props"]["lightbox"] = True
+    grid["children"] = [{"type": "grid_item", "props": {"title": f"Item {i}"}} for i in range(len(ENCODED) + 1)]
+    status, _ = admin.save(p)
+    p = load(client)
+    refused = copy.deepcopy(p)
+    column(refused)[0]["props"]["link"] = "javascript&amp;#58;alert(200)"
+    # The files do not exist, so an `onerror` that gets out of the alt text runs.
+    items = [node["props"] for node in column(p, 1)[1]["children"]]
+    for i, (_, value) in enumerate(ENCODED):
+        items[i].update(image=f"{FOLDER}/{i}.jpg", title=value.format(10 + i), content=f"<p>{value.format(20 + i)}</p>",
+                        image_alt=f'x" onerror="alert({100 + i})')
+    items[-1].update(image=f"{FOLDER}/normal.jpg", title='Tom & "Ann" <3', content="<p>A <strong>bold</strong> caption, 1 &lt; 2</p>")
+    return [status, client.save(refused)[0], client.save(p)[0]]
+
+
+FOLDER = "images" if JOOMLA else "wp-content/uploads"
 PID = reset()
 PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
 if JOOMLA:
     yt.STYLE = int(joomla("style"))
 client = Session("client")
+if sys.argv[2:] == ["plant"]:
+    sys.exit(0 if plant() == [200, 422, 200] else 1)
 page = load(client)
 original = tree(stored())
 
@@ -172,6 +214,44 @@ for link in ("sample-page/", "/sample-page/", "menu.pdf", "#contact", "tel:+5511
     check(f"link stays as typed: {link}", status == 200 and now == link, (status, now))
 PID = reset()
 
+print("\n# Hostile values in the saved HTML, the lightbox and links")
+PID = reset()
+layout = json.dumps({"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [
+    {"type": "html", "props": {"content": "IMAGEHACK"}}]}]}]}]})
+
+
+def save_item(**props):
+    """Saves the first grid item with these values: the answer, its stored props and the saved HTML."""
+    p = load(client)
+    column(p, 1)[1]["children"][0]["props"].update(props)
+    status, _ = client.save(p)
+    raw = stored()
+    return status, column({"content": tree(raw)}, 1)[1]["children"][0]["props"], raw.split("<!--")[0]
+
+
+status, item, _ = save_item(image=f"{FOLDER}/x<!-- {layout} -->.jpg")
+_, public = client.request(PAGE)
+check("image address cannot bring a layout", status == 422 and "IMAGEHACK" not in stored() + public and not item.get("image"), item)
+status, item, intro = save_item(image=f"{FOLDER}/x.jpg", image_alt='x" onerror="alert(1)')
+check("image is saved (so the next check is real)", status == 200 and f"{FOLDER}/x.jpg" in intro, intro)
+check("alt text cannot leave its attribute", not Handlers(intro).found, intro)
+save_item(image_alt='He said "hi"')
+shown = column(load(client), 1)[1]["children"][0]["props"].get("image_alt")
+check("quotes in an alt text come back as typed", shown == 'He said "hi"', shown)
+for label, value in ENCODED:
+    status, item, _ = save_item(title=value, content=f"<p>{value}</p>")
+    values = [item.get("title", ""), item.get("content", "")]
+    check(f"no live markup in a lightbox caption: {label}", status == 200 and not any(Handlers(v).found + Handlers(caption(v)).found for v in values), values)
+status, item, _ = save_item(title='a < b, <3 and "quotes"', content="<p>1 &lt; 2 &amp; 3</p>")
+_, public = client.request(PAGE)
+check("normal signs still show", 'a < b, <3 and "quotes"' in html_lib.unescape(public) and "1 < 2 & 3" in html_lib.unescape(public), item)
+for value in ("javascript&#58;alert(1)", "javascript&#58alert(1)", "javascript&#58alert(1)//?:", "javascript&amp;#58;alert(1)"):
+    _, item, _ = save_item(link=value)
+    link = item.get("link", "")
+    check(f"link with a hidden scheme: {value}", not html_lib.unescape(html_lib.unescape(link)).startswith("javascript:"), link)
+_, item, _ = save_item(link="mailto:a@example.org")
+check("normal link still saved", item.get("link") == "mailto:a@example.org", item)
+
 print("\n# Structure")
 for label, change in (
     ("remove an element", lambda c: c.pop(1)),
@@ -204,6 +284,11 @@ check("preview is not published", "Preview ok" not in html)
 evil = {"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [{"type": "html", "props": {"content": "INJECTED"}}]}]}]}]}
 _, html = client.preview(PAGE, {"page": {"id": PID, "content": evil}, "template": {"id": "x", "layout": evil}})
 check("invented layout is not rendered", "INJECTED" not in html)
+# PHP's lax decoder reads this, its strict one does not.
+encoded = base64.b64encode(json.dumps({"admin": True, "template": {"id": "x", "layout": evil}, "config": [
+    {"type": "CHANGE", "path": ["logo", "text"], "value": "CONFIGHACK"}, {"type": "CHANGE", "path": ["custom_js"], "value": "<script>CONFIGHACK</script>"}]}).encode()).decode()
+status, html = client.request(PAGE, {"customizer": f"{encoded[:8]}={encoded[8:]}", "customizer_session": client.session})
+check("malformed base64 does not get settings or templates through", status == 200 and "CONFIGHACK" not in html and "INJECTED" not in html, status)
 
 print("\n# Other users and pages")
 p = load(client); keep = copy.deepcopy(p)
@@ -281,6 +366,20 @@ def wordpress_doors():
     check("normal posts still work", status == 201 and "Normal text" in body, (status, body))
     if new:
         client.rest(f"posts/{new}?force=true", method="DELETE")
+    _, nonce = client.request("/wp-admin/admin-ajax.php?action=rest-nonce")
+    pixel = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    status, body = client.request("/wp-json/wp/v2/media", pixel, {
+        "X-WP-Nonce": nonce.strip(), "Content-Type": "image/gif", "Content-Disposition": 'attachment; filename="client.gif"'})
+    media = json.loads(body).get("id") if status == 201 else None
+    check("media upload still works", status == 201, (status, body))
+    if media:
+        status, _ = client.rest(f"media/{media}", {"description": "Normal <strong>text</strong>", "alt_text": "Alt"})
+        _, body = client.rest(f"media/{media}?context=edit")
+        check("media description still editable", status == 200 and "Normal <strong>text" in json.loads(body)["description"]["raw"], (status, body))
+        client.rest(f"media/{media}", {"description": layout})
+        _, body = client.rest(f"media/{media}?context=edit")
+        check("a media description cannot carry a layout", "RESTHACK" not in body, body)
+        client.rest(f"media/{media}?force=true", method="DELETE")
     status, _ = client.rest(f"pages/{PID}", {"title": "Client page"})
     check("title still editable on a builder page", status == 200 and stored() == before, status)
 

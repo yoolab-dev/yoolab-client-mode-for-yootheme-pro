@@ -7,6 +7,7 @@ namespace ClientMode\Joomla;
 defined('_JEXEC') or exit;
 
 use ClientMode\Link;
+use ClientMode\Markup;
 use Joomla\Filter\InputFilter;
 
 final class Sanitizer
@@ -26,11 +27,17 @@ final class Sanitizer
     public static function sanitize(string $kind, string $value): string
     {
         return match ($kind) {
-            'html' => str_replace('-->', '--&gt;', (string) self::filter()->clean($value, 'html')),
+            'html' => Markup::html((string) self::filter()->clean(Markup::prepare($value), 'html')),
             'image' => self::image($value),
             'link' => Link::clean($value),
-            default => trim(strip_tags($value)),
+            'attribute' => Markup::attribute(self::plain($value)),
+            default => Markup::text(self::plain($value)),
         };
+    }
+
+    private static function plain(string $value): string
+    {
+        return trim(strip_tags(Markup::keepLessThan($value)));
     }
 
     private static function filter(): InputFilter
@@ -49,9 +56,9 @@ final class Sanitizer
         $path = explode('#', $value, 2)[0];
 
         return $value === '' || (
-            preg_match('#^/?images/[^"\'<>\\\\]+\.(jpe?g|png|gif|webp|avif|svg)$#i', $path) === 1
+            preg_match('#^/?images/[^"\'<>\\\\]+\.(jpe?g|png|gif|webp|avif|svg)$#iD', $path) === 1
             && !str_contains($path, '..')
-            && preg_match('/["\'<>\\\\]/', $value) !== 1
+            && preg_match('/["\'<>\\\\\x00-\x1F\x7F]/', $value) !== 1
         ) ? $value : '';
     }
 }
