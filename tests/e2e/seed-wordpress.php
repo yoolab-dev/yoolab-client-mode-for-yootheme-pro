@@ -1,0 +1,79 @@
+<?php
+
+/**
+ * Test content for the e2e suite: one client user (role Editor), one page with marked and unmarked
+ * elements. Run with `wp eval-file` (which evals the file, so no strict_types). Prints the page id; resets the page.
+ */
+
+defined('ABSPATH') || exit;
+
+$client = get_user_by('login', 'client');
+$clientId = $client ? $client->ID : wp_insert_user([
+    'user_login' => 'client',
+    'user_pass' => 'yootheme-local-123',
+    'user_email' => 'client@example.test',
+    'role' => 'editor',
+]);
+(new WP_User($clientId))->add_cap('yoolab_client_mode');
+// An Editor who is NOT a client: must stay locked out exactly as without the plugin.
+if (!get_user_by('login', 'plain')) {
+    wp_insert_user(['user_login' => 'plain', 'user_pass' => 'yootheme-local-123', 'user_email' => 'plain@example.test', 'role' => 'editor']);
+}
+// A client who may only edit own posts: the per-page check must still refuse the seeded page.
+$author = get_user_by('login', 'client_author');
+$authorId = $author ? $author->ID : wp_insert_user(['user_login' => 'client_author', 'user_pass' => 'yootheme-local-123', 'user_email' => 'ca@example.test', 'role' => 'author']);
+(new WP_User($authorId))->add_cap('yoolab_client_mode');
+
+$el = static fn(string $type, array $props = [], array $children = [], array $extra = []): array => array_filter(
+    ['type' => $type, 'props' => $props, 'children' => $children] + $extra,
+    static fn($v) => $v !== [],
+);
+
+$layout = $el('layout', [], [
+    $el('section', ['style' => 'default'], [
+        $el('row', [], [
+            $el('column', [], [
+                $el('headline', ['content' => 'Marked headline', 'title_element' => 'h1', 'yoolab_client' => true]),
+                $el('text', ['content' => '<p>Unmarked text</p>']),
+                $el('html', ['content' => '<div class="agency-html" onclick="void 0">Agency HTML</div>', 'yoolab_client' => true]),
+                $el('headline', ['content' => 'Bound headline', 'title_element' => 'h2', 'yoolab_client' => true], [], [
+                    'source' => (object) ['query' => (object) ['name' => 'site'], 'props' => (object) ['content' => (object) ['name' => 'title']]],
+                ]),
+            ]),
+        ]),
+    ]),
+    // A whole section released at once: everything below inherits the mark.
+    $el('section', ['style' => 'muted', 'yoolab_client' => true], [
+        $el('row', [], [
+            $el('column', [], [
+                $el('text', ['content' => '<p>Inherited text</p>']),
+                $el('grid', [], [
+                    $el('grid_item', ['title' => 'Item one', 'content' => '<p>First</p>', 'link' => '/']),
+                    $el('grid_item', ['title' => 'Item two', 'content' => '<p>Second</p>']),
+                ]),
+            ]),
+        ]),
+    ]),
+]);
+$layout['version'] = '5.0.60';
+
+$json = json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+$data = [
+    'post_type' => 'page',
+    'post_status' => 'publish',
+    'post_title' => 'Client page',
+    'post_name' => 'client-page',
+    'post_author' => 1,
+    'post_content' => wp_slash("<h1>Marked headline</h1>\n<!--more-->\n<!-- {$json} -->"),
+];
+$existing = get_page_by_path('client-page');
+$id = $existing ? wp_update_post(['ID' => $existing->ID] + $data, true) : wp_insert_post($data, true);
+if (is_wp_error($id)) {
+    fwrite(STDERR, $id->get_error_message() . "\n");
+    exit(1);
+}
+// A sentinel secret, to prove the client never receives theme settings.
+$config = json_decode((string) get_theme_mod('config', '{}'), true) ?: [];
+$config['yootheme_apikey'] = 'SENTINEL-API-KEY';
+set_theme_mod('config', json_encode($config, JSON_UNESCAPED_SLASHES));
+echo $id, "\n";

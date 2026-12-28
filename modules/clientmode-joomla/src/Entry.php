@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode\Joomla;
+
+defined('_JEXEC') or exit;
+
+use Joomla\CMS\Event\Model\PrepareDataEvent;
+use Joomla\CMS\Factory;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
+use Joomla\Registry\Registry;
+use YOOtheme\Metadata;
+use YOOtheme\Theme\Joomla\Listener\LoadArticleForm;
+use YOOtheme\Url;
+
+use function YOOtheme\app;
+
+/** The client's ways into the builder. */
+final class Entry
+{
+    /**
+     * `onGetIcons` on the dashboard: the list of articles this client can edit.
+     *
+     * @return list<array<string, string>>
+     */
+    public static function quickIcon(string $context): array
+    {
+        $style = $context === 'mod_quickicon' && JoomlaAudience::current() ? self::templateStyle() : null;
+
+        return $style === null ? [] : [[
+            'link' => "index.php?option=com_ajax&p=customizer&templateStyle={$style}&format=html&section=builder-pages",
+            'image' => 'icon-pencil-alt',
+            'text' => 'Edit content',
+            'id' => 'plg_quickicon_clientmode',
+        ]];
+    }
+
+    /**
+     * `onContentPrepareData`, after YOOtheme filled the button of the article form: a client gets it only where it leads
+     * somewhere, and also without rights on the templates.
+     *
+     * @param PrepareDataEvent $event
+     */
+    public static function articleForm($event): void
+    {
+        if ($event->getContext() !== 'com_content.article' || !JoomlaAudience::current()) {
+            return;
+        }
+        $data = (object) $event->getData();
+        $article = Articles::stored((int) ($data->id ?? 0));
+        $user = Factory::getApplication()->getIdentity();
+        $style = self::templateStyle();
+        $values = [];
+        if ($article !== null && $user !== null && $style !== null && Articles::hasLayout($article->fulltext)
+            && JoomlaAudience::mayEdit($user, (int) $article->id, (int) $article->created_by)) {
+            $values['url'] = Url::route('customizer', [
+                'templateStyle' => $style,
+                'format' => 'html',
+                'site' => app(LoadArticleForm::class)->getRoute($data),
+                'return' => Uri::getInstance()->toString(['path', 'query']),
+                'section' => 'builder',
+            ]);
+        }
+        app(Metadata::class)->set(
+            'script:articles-data',
+            sprintf('window.yootheme ||= {}; yootheme.articles = %s;', json_encode($values, JSON_HEX_TAG)),
+        );
+    }
+
+    /** The YOOtheme style, the site's default one first. */
+    private static function templateStyle(): ?int
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+            ->select($db->quoteName(['id', 'params']))
+            ->from($db->quoteName('#__template_styles'))
+            ->where($db->quoteName('client_id') . ' = 0')
+            ->order($db->quoteName('home') . ' DESC');
+        foreach ($db->setQuery($query)->loadObjectList() as $style) {
+            if ((new Registry($style->params))->get('yootheme')) {
+                return (int) $style->id;
+            }
+        }
+
+        return null;
+    }
+}

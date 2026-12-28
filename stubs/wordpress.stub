@@ -1,0 +1,114 @@
+<?php
+// Signatures of the WordPress functions and classes this plugin calls (subset; avoids a stubs dependency).
+
+function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function current_user_can(string $capability, mixed ...$args): bool {}
+function get_current_user_id(): int {}
+function get_userdata(int $user_id): WP_User|false {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<WP_User>
+ */
+function get_users(array $args = []): array {}
+function get_role(string $role): ?WP_Role {}
+function wp_roles(): WP_Roles {}
+function is_admin(): bool {}
+function is_singular(): bool {}
+function get_queried_object(): ?object {}
+function get_queried_object_id(): int {}
+function get_post(int $post): ?WP_Post {}
+function get_post_type(int $post): string|false {}
+function get_post_type_object(string $post_type): ?WP_Post_Type {}
+function get_post_field(string $field, int $post, string $context = 'display'): mixed {}
+function get_permalink(int $post): string|false {}
+function get_edit_post_link(int $post, string $context = 'display'): ?string {}
+function get_the_ID(): int|false {}
+function get_current_screen(): ?WP_Screen {}
+function get_admin_url(): string {}
+function admin_url(string $path = ''): string {}
+function add_menu_page(string $page_title, string $menu_title, string $capability, string $menu_slug, callable|string $callback = '', string $icon_url = '', int|float|null $position = null): string {}
+function wp_make_link_relative(string $link): string {}
+/**
+ * @param string|array<mixed> $value
+ * @return ($value is string ? string : array<mixed>)
+ */
+function wp_slash(string|array $value): string|array {}
+/**
+ * @param string|array<mixed> $value
+ * @return ($value is string ? string : array<mixed>)
+ */
+function wp_unslash(string|array $value): string|array {}
+function wp_create_nonce(string|int $action = -1): string {}
+function wp_verify_nonce(string $nonce, string|int $action = -1): int|false {}
+function wp_nonce_field(string|int $action = -1, string $name = '_wpnonce', bool $referer = true, bool $display = true): string {}
+function sanitize_key(string $key): string {}
+function sanitize_text_field(string $str): string {}
+function wp_kses_post(string $data): string {}
+/** @param list<string>|null $protocols */
+function esc_url_raw(string $url, ?array $protocols = null): string {}
+function esc_url(string $url): string {}
+function esc_attr(string $text): string {}
+function esc_html(string $text): string {}
+function esc_html__(string $text, string $domain = 'default'): string {}
+function __(string $text, string $domain = 'default'): string {}
+function checked(mixed $checked, mixed $current = true, bool $display = true): string {}
+function wp_json_encode(mixed $value, int $flags = 0): string|false {}
+/** @param array<string, string> $attributes */
+function wp_print_inline_script_tag(string $data, array $attributes = []): void {}
+/** @return array{baseurl: string} */
+function wp_get_upload_dir(): array {}
+function wp_parse_url(string $url, int $component = -1): mixed {}
+
+class WP_Post
+{
+    public int $ID = 0;
+    public string $post_type = '';
+    public string $post_status = '';
+    public string $post_content = '';
+}
+
+class WP_Post_Type
+{
+    public stdClass $cap;
+}
+
+class WP_Screen
+{
+    public string $base = '';
+}
+
+class WP_User
+{
+    /** @var array<string, bool> */
+    public array $caps = [];
+    public function has_cap(string $cap): bool {}
+    public function add_cap(string $cap, bool $grant = true): void {}
+    public function remove_cap(string $cap): void {}
+}
+
+class WP_Role
+{
+    public function remove_cap(string $cap): void {}
+}
+
+class WP_Roles
+{
+    /** @var array<string, array<string, mixed>> */
+    public array $roles = [];
+}
+
+class WP_Admin_Bar
+{
+    /** @param array<string, mixed> $args */
+    public function add_node(array $args): void {}
+}
+
+class WP_HTML_Tag_Processor
+{
+    public function __construct(string $html) {}
+    public function next_tag(): bool {}
+    /** @return list<string>|null */
+    public function get_attribute_names_with_prefix(string $prefix): ?array {}
+    public function remove_attribute(string $name): bool {}
+    public function get_updated_html(): string {}
+}

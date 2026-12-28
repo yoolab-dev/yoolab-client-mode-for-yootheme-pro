@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode\Wordpress;
+
+use ClientMode\Audience;
+
+defined('ABSPATH') || exit;
+
+return [
+    'services' => [
+        Audience::class => WordpressAudience::class,
+    ],
+    // YOOtheme's events run the higher priority first, WordPress' hooks the lower one.
+    'events' => [
+        // Before YOOtheme's CheckUserCapability (0).
+        'app.request' => [RouteGuard::class => ['@handle', 10]],
+    ],
+    'filters' => [
+        'wp_insert_post_data' => [ContentGuard::class => ['handle', PHP_INT_MAX, 2]],
+        // Around YOOtheme's own listener (-10).
+        'theme_mod_config' => [PreviewGuard::class => [['rememberConfig', -11], ['dropSettings', -9]]],
+        // Around YOOtheme's page renderer (10).
+        'template_include' => [PreviewGuard::class => [['rebuild', 5], ['annotate', 11]]],
+        'wp_refresh_nonces' => [EditorSession::class => ['refreshTokens', 11, 2]],
+        'page_row_actions' => [Entry::class => ['rowAction', 11, 2]],
+        'post_row_actions' => [Entry::class => ['rowAction', 11, 2]],
+    ],
+    'actions' => [
+        'admin_footer' => [EditorSession::class => ['scrub', 9], Entry::class => ['editorBox', 11]],
+        'wp_footer' => [EditorSession::class => ['scrub', 4]],
+        'admin_menu' => [Entry::class => 'menu'],
+        'admin_bar_menu' => [Entry::class => ['adminBar', 81]],
+        'edit_user_profile' => [UserField::class => 'render'],
+        'user_new_form' => [UserField::class => 'render'],
+        'edit_user_profile_update' => [UserField::class => 'save'],
+        'user_register' => [UserField::class => 'save'],
+    ],
+];

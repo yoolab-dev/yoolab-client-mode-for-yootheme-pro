@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode\Listener;
+
+use ClientMode\Audience;
+use YOOtheme\Config;
+use YOOtheme\Metadata;
+use YOOtheme\Path;
+
+/** `customizer.init`: the pencil icon for everybody; for a client also the styles that hide what the server refuses. */
+final class EditorAssets
+{
+    public function __construct(
+        private readonly Audience $audience,
+        private readonly Config $config,
+        private readonly Metadata $metadata,
+    ) {}
+
+    public function handle(): void
+    {
+        $this->config->set('customizer.clientmode', ['client' => $this->audience->isClient()]);
+        $css = Path::get('../../assets/editor.css', __DIR__);
+        $js = Path::get('../../assets/editor.js', __DIR__);
+        $this->metadata->set('style:clientmode', ['href' => $css, 'version' => self::version($css)]);
+        $this->metadata->set('script:clientmode', ['src' => $js, 'type' => 'module', 'version' => self::version($js)]);
+    }
+
+    /** From the file content: YOOtheme's own version stays the same when only this plugin is updated. */
+    private static function version(string $file): string
+    {
+        return is_readable($file) ? (string) hash_file('crc32b', $file) : '0';
+    }
+}

@@ -1,0 +1,129 @@
+<?php
+// Signatures only, written from YOOtheme Pro 5.0.60's public API. Never copy YOOtheme code here.
+
+namespace YOOtheme;
+
+class Application
+{
+    public static function getInstance(): static {}
+
+    public function load(string $pattern): static {}
+}
+
+class Builder
+{
+    /** @param array<string, mixed> $params */
+    public function load(string $data, array $params = []): ?\stdClass {}
+
+    public function getType(string $name): ?Builder\ElementType {}
+}
+
+class Config
+{
+    public function get(string $key, mixed $default = null): mixed {}
+
+    public function set(string $key, mixed $value): static {}
+
+    public function del(string $key): static {}
+}
+
+interface Metadata
+{
+    /** @param string|array<string, mixed> $value */
+    public function set(string $name, $value): mixed;
+}
+
+class Path
+{
+    public static function get(string $path, ?string $base = null): string {}
+}
+
+class Url
+{
+    /** @param array<string, mixed> $parameters */
+    public static function route(string $pattern = '', array $parameters = [], ?bool $secure = null): string {}
+
+    public static function relative(string $url, ?string $base = null): string {}
+}
+
+/**
+ * @template T of object
+ * @param class-string<T> $id
+ * @return T
+ */
+function app(string $id) {}
+
+namespace YOOtheme\Builder;
+
+class ElementType implements \JsonSerializable
+{
+    /** @return array<string, mixed> */
+    public function jsonSerialize(): array {}
+}
+
+namespace YOOtheme\Builder\Wordpress;
+
+class PostHelper
+{
+    public static function matchContent(?string $content): ?string {}
+}
+
+namespace YOOtheme\Builder\Joomla;
+
+class ArticleHelper
+{
+    public static function matchContent(?string $content): ?string {}
+
+    public static function isArticleView(): bool {}
+}
+
+namespace YOOtheme\Theme\Joomla;
+
+class CustomizerSession
+{
+    public function verify(mixed $token): ?int {}
+
+    protected function isAuthorized(int $userId): bool {}
+}
+
+namespace YOOtheme\Theme\Joomla\Listener;
+
+class LoadArticleForm
+{
+    public function getRoute(object $article): string {}
+}
+
+namespace YOOtheme\Http;
+
+class Route
+{
+    public function getPath(): string {}
+}
+
+class Request
+{
+    /** @return ($name is 'route' ? Route|null : mixed) */
+    public function getAttribute(string $name, mixed $default = null): mixed {}
+
+    public function withAttribute(string $name, mixed $value): static {}
+
+    public function getMethod(): string {}
+
+    /** The parsed body first, then the query string. */
+    public function getParam(string $key, mixed $default = null): mixed {}
+
+    /** @param array<string, mixed> $data */
+    public function withParsedBody(array $data): static {}
+
+    /** Always throws. */
+    public function abort(int $code, string $message = ''): never {}
+
+    public function abortIf(bool $bool, int $code, string $message = ''): static {}
+}
+
+class Response
+{
+    public function withJson(mixed $data, ?int $status = null): static {}
+
+    public function getBody(): \Stringable {}
+}

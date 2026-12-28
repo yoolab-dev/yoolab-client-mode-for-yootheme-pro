@@ -1,0 +1,47 @@
+{
+    "name": "yoolab/client-mode",
+    "description": "Yoolab Client Mode for YOOtheme Pro: clients change only the texts, images and links the agency released, in YOOtheme's own builder.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "laravel/pint": "1.33.0",
+        "pestphp/pest": "5.5.0",
+        "phpstan/phpstan": "2.4.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "ClientMode\\": "modules/clientmode/src/",
+            "ClientMode\\Wordpress\\": "modules/clientmode-wordpress/src/",
+            "ClientMode\\Joomla\\": "modules/clientmode-joomla/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ClientMode\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "lint": "taskset -c 0-7 pint --test",
+        "fix": "taskset -c 0-7 pint",
+        "analyse": "taskset -c 0-7 phpstan analyse --memory-limit=1G",
+        "test": "taskset -c 0-7 pest --testsuite=Unit",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "platform": {
+            "php": "8.4.28"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable"
+}

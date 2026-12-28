@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode;
+
+/**
+ * Copies the released content values of a submitted layout onto the stored one.
+ *
+ * The stored layout is the only source of structure and settings: whatever else the browser sends is
+ * dropped, never compared field by field. A different tree shape is refused as a whole.
+ */
+final class LayoutMerger
+{
+    /** Set by the agency on an element; everything inside inherits it. */
+    public const MARK = 'yoolab_client';
+
+    /** Computed for the client's editor only, never stored. */
+    public const OPEN = 'yoolab_client_open';
+
+    /** Computed too: one flag per prop filled by dynamic content. */
+    public const BOUND = 'yoolab_client_bound_';
+
+    /** @var list<string> paths of values that differed but were not released, for the log */
+    public array $refused = [];
+
+    public int $changed = 0;
+
+    /**
+     * @param \Closure(string $type): array<string, string> $contentFields field name => kind
+     * @param \Closure(string $kind, string $value): string $sanitize
+     */
+    public function __construct(
+        private readonly \Closure $contentFields,
+        private readonly \Closure $sanitize,
+    ) {}
+
+    /** @throws StructureChanged */
+    public function merge(\stdClass $stored, \stdClass $submitted, bool $released = false, string $path = '0'): \stdClass
+    {
+        $type = self::type($stored);
+        $children = self::children($stored);
+        $incoming = self::children($submitted);
+
+        if ($type !== self::type($submitted) || count($children) !== count($incoming)) {
+            throw new StructureChanged($path);
+        }
+
+        $props = self::props($stored);
+        $new = self::props($submitted);
+        $released = $released || !empty($props[self::MARK]);
+        $bound = self::boundProps($stored);
+
+        foreach (($this->contentFields)($type) as $name => $kind) {
+            $before = $props[$name] ?? '';
+            $after = $new[$name] ?? '';
+
+            if ($before === $after) {
+                continue;
+            }
+            if (!$released || isset($bound[$name]) || !is_string($after)) {
+                $this->refused[] = "{$path}.{$name}";
+                continue;
+            }
+
+            $clean = ($this->sanitize)($kind, $after);
+            if ($clean !== $before) {
+                $props[$name] = $clean;
+                $this->changed++;
+            }
+        }
+
+        $stored->props = (object) $props;
+        foreach ($children as $i => $child) {
+            $children[$i] = $this->merge($child, $incoming[$i], $released, "{$path}-{$i}");
+        }
+        if ($children !== []) {
+            $stored->children = $children;
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Tells the client's editor which nodes are released (own mark or an ancestor's) and which props are dynamic.
+     * The source definition itself is left out: merge() takes it from the stored layout.
+     */
+    public static function annotate(\stdClass $node, bool $released = false): \stdClass
+    {
+        $props = self::props($node);
+        $released = $released || !empty($props[self::MARK]);
+        $props[self::OPEN] = $released;
+        foreach (array_keys(self::boundProps($node)) as $name) {
+            $props[self::BOUND . $name] = true;
+        }
+        unset($node->source);
+        $node->props = (object) $props;
+        foreach (self::children($node) as $child) {
+            self::annotate($child, $released);
+        }
+
+        return $node;
+    }
+
+    private static function type(\stdClass $node): string
+    {
+        return is_string($node->type ?? null) ? $node->type : '';
+    }
+
+    /** @return array<string, mixed> */
+    private static function props(\stdClass $node): array
+    {
+        $props = $node->props ?? [];
+
+        return is_object($props) ? get_object_vars($props) : (is_array($props) ? $props : []);
+    }
+
+    /** @return list<\stdClass> */
+    private static function children(\stdClass $node): array
+    {
+        $children = $node->children ?? [];
+        if (!is_array($children)) {
+            throw new StructureChanged('children');
+        }
+        foreach ($children as $child) {
+            if (!$child instanceof \stdClass) {
+                throw new StructureChanged('child');
+            }
+        }
+
+        return array_values($children);
+    }
+
+    /** @return array<string, mixed> props filled by dynamic content: edited where the content lives */
+    private static function boundProps(\stdClass $node): array
+    {
+        $bound = $node->source->props ?? null;
+
+        return is_object($bound) ? get_object_vars($bound) : (is_array($bound) ? $bound : []);
+    }
+}

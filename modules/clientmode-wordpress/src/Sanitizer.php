@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode\Wordpress;
+
+defined('ABSPATH') || exit;
+
+use WP_HTML_Tag_Processor;
+
+final class Sanitizer
+{
+    public static function sanitize(string $kind, string $value): string
+    {
+        return match ($kind) {
+            'html' => self::html($value),
+            'image' => self::image($value),
+            'link' => esc_url_raw($value, ['http', 'https', 'mailto', 'tel']),
+            default => sanitize_text_field($value),
+        };
+    }
+
+    /** kses keeps data-*, and UIkit turns uk-* / data-uk-* values into markup, so those go too. */
+    private static function html(string $value): string
+    {
+        $tags = new WP_HTML_Tag_Processor(wp_kses_post($value));
+        while ($tags->next_tag()) {
+            $names = array_merge(
+                $tags->get_attribute_names_with_prefix('uk-') ?? [],
+                $tags->get_attribute_names_with_prefix('data-uk-') ?? [],
+            );
+            foreach ($names as $name) {
+                $tags->remove_attribute($name);
+            }
+        }
+
+        // The layout lives in an HTML comment.
+        return str_replace('-->', '--&gt;', $tags->get_updated_html());
+    }
+
+    /** Only files of this site's uploads folder, as the media library returns them. */
+    private static function image(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+        $uploads = trim((string) wp_parse_url(wp_get_upload_dir()['baseurl'], PHP_URL_PATH), '/');
+        $path = ltrim($value, '/');
+
+        return str_starts_with($path, "{$uploads}/")
+            && !str_contains($path, '..')
+            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/i', $path) === 1
+                ? $value
+                : '';
+    }
+}

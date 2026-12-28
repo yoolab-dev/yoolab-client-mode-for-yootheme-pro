@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode;
+
+use YOOtheme\Builder;
+
+/** What counts as content. Allow-list: an unknown field is not content. Cleaning it is the CMS adapter's job. */
+final class Content
+{
+    /** Raw-code elements: never editable by a client, marked or not. */
+    private const array CODE_TYPES = ['html', 'code'];
+
+    private const array TEXT_FIELDS = [
+        'title', 'meta', 'content', 'link_text', 'link_aria_label', 'image_alt', 'background_image_alt',
+        'label', 'author', 'footer', 'video_title',
+    ];
+
+    private const array IMAGE_FIELDS = ['image', 'hover_image', 'thumbnail', 'background_image'];
+
+    /** @param array<string, mixed> $field */
+    public static function kind(string $type, string $name, array $field): ?string
+    {
+        if (in_array($type, self::CODE_TYPES, true) || ($field['editor'] ?? '') === 'code') {
+            return null;
+        }
+
+        return match ($field['type'] ?? 'text') {
+            'editor' => in_array($name, ['content', 'dialog'], true) ? 'html' : null,
+            'image' => in_array($name, self::IMAGE_FIELDS, true) ? 'image' : null,
+            'link' => $name === 'link' ? 'link' : null,
+            'text' => match (true) {
+                $name === 'link' => 'link',
+                in_array($name, self::TEXT_FIELDS, true) => 'text',
+                default => null,
+            },
+            default => null,
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $type element type as sent to the editor
+     * @return array<string, string>
+     */
+    public static function fields(array $type): array
+    {
+        $kinds = [];
+        foreach ($type['fields'] ?? [] as $name => $field) {
+            $kind = is_array($field) ? self::kind((string) ($type['name'] ?? ''), (string) $name, $field) : null;
+            if ($kind !== null) {
+                $kinds[(string) $name] = $kind;
+            }
+        }
+
+        return $kinds;
+    }
+
+    /** @param \Closure(string $kind, string $value): string $sanitize */
+    public static function merger(Builder $builder, \Closure $sanitize): LayoutMerger
+    {
+        $cache = [];
+
+        return new LayoutMerger(
+            static function (string $type) use ($builder, &$cache): array {
+                return $cache[$type] ??= ($definition = $builder->getType($type)) !== null
+                    ? self::fields(['name' => $type] + $definition->jsonSerialize())
+                    : [];
+            },
+            $sanitize,
+        );
+    }
+}

@@ -1,0 +1,34 @@
+.yoolab-client-icon {
+    display: block;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    background: #4f5bf0;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.3'%3E%3Cpath d='M5 15l.7-3.2L12.9 4.6l2.5 2.5-7.2 7.2zM11.4 6.1l2.5 2.5'/%3E%3C/svg%3E") center / 18px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.3'%3E%3Cpath d='M5 15l.7-3.2L12.9 4.6l2.5 2.5-7.2 7.2zM11.4 6.1l2.5 2.5'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+
+.yoolab-client .yo-builder-element-status-yoolab-locked > :first-child {
+    opacity: 0.4;
+}
+
+/*
+ * What a client cannot do anyway (the server refuses it). Class names of YOOtheme Pro 5.0.60's customizer: check
+ * again on every YOOtheme update.
+ */
+.yoolab-client .yo-builder-icon-add,
+.yoolab-client .yo-builder-icon-add-left,
+.yoolab-client .yo-builder-icon-add-right,
+.yoolab-client .yo-builder-icon-copy,
+.yoolab-client .yo-builder-icon-delete,
+.yoolab-client .yo-builder-icon-save,
+.yoolab-client .yo-builder-button,
+/* Items of a grid, gallery, list…: "Add Item", "Add Media", copy and delete */
+.yoolab-client .uk-sortable ~ .uk-child-width-auto:has(> div > .uk-button-default),
+.yoolab-client .uk-sortable [uk-icon='copy'],
+.yoolab-client .uk-sortable [uk-icon='trash'],
+/* "Library" next to the Builder heading, "New Page" under the page list */
+.yoolab-client .yo-sidebar-section:has(.yo-builder) .uk-grid:has(> div > .yo-sidebar-heading) button.uk-button-default,
+.yoolab-client .yo-sidebar-content .yo-sidebar-marginless ~ .uk-button.uk-width-1-1 {
+    display: none !important;
+}

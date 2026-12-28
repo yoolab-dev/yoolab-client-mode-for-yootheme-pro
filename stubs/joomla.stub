@@ -1,0 +1,229 @@
+<?php
+// Signatures of the Joomla classes this plugin calls (subset, checked with 5.4.12 and 6.2.2).
+
+namespace {
+    const JVERSION = '';
+}
+
+namespace Joomla\Database {
+    class ParameterType
+    {
+        public const INTEGER = 'int';
+    }
+    interface DatabaseInterface
+    {
+        public function getQuery(bool $new = false): DatabaseQuery;
+        /** @param string|DatabaseQuery $query */
+        public function setQuery($query): static;
+        /** @return (\stdClass&object{id: int|string, created_by: int|string, introtext: string, fulltext: string})|null */
+        public function loadObject(): ?object;
+        /** @return list<\stdClass> */
+        public function loadObjectList(): array;
+        /**
+         * @param string|list<string> $name
+         * @return ($name is string ? string : list<string>)
+         */
+        public function quoteName($name);
+    }
+    class DatabaseQuery
+    {
+        /** @param string|list<string> $columns */
+        public function select($columns): static {}
+        public function from(string $table): static {}
+        public function where(string $condition): static {}
+        public function order(string $column): static {}
+        public function bind(string $key, mixed &$value, string $type = 'string'): static {}
+    }
+}
+
+namespace Joomla\DI {
+    class Container
+    {
+        /**
+         * @template T of object
+         * @param class-string<T> $id
+         * @return T
+         */
+        public function get(string $id) {}
+        public function set(string $key, mixed $value): static {}
+    }
+    interface ServiceProviderInterface
+    {
+        public function register(Container $container): void;
+    }
+}
+
+namespace Joomla\Event {
+    interface DispatcherInterface {}
+    interface SubscriberInterface
+    {
+        /** @return array<string, mixed> */
+        public static function getSubscribedEvents(): array;
+    }
+    final class Priority
+    {
+        public const MIN = -3;
+        public const LOW = -1;
+    }
+}
+
+namespace Joomla\Filter {
+    class InputFilter
+    {
+        public const ONLY_ALLOW_DEFINED_TAGS = 0;
+        public const ONLY_ALLOW_DEFINED_ATTRIBUTES = 0;
+        /**
+         * @param list<string> $tagsArray
+         * @param list<string> $attrArray
+         */
+        public function __construct(array $tagsArray = [], array $attrArray = [], int $tagsMethod = 0, int $attrMethod = 0) {}
+        public function clean(mixed $source, string $type = 'string'): mixed {}
+    }
+}
+
+namespace Joomla\Registry {
+    class Registry
+    {
+        public function __construct(mixed $data = null) {}
+        public function get(string $path, mixed $default = null): mixed {}
+    }
+}
+
+namespace Joomla\Input {
+    /**
+     * @property-read Input $post
+     * @property-read Input $cookie
+     */
+    class Input
+    {
+        public function __get(string $name): mixed {}
+        public function get(string $name, mixed $default = null, string $filter = 'cmd'): mixed {}
+        public function getBase64(string $name, string $default = ''): string {}
+        public function set(string $name, mixed $value): void {}
+    }
+}
+
+namespace Joomla\Session {
+    interface SessionInterface
+    {
+        public function set(string $name, mixed $value = null): mixed;
+    }
+}
+
+namespace Joomla\CMS {
+    abstract class Factory
+    {
+        public static function getApplication(): Application\CMSApplication {}
+        public static function getContainer(): \Joomla\DI\Container {}
+    }
+}
+
+namespace Joomla\CMS\Application {
+    class CMSApplication
+    {
+        public function getIdentity(): ?\Joomla\CMS\User\User {}
+        public function getInput(): \Joomla\Input\Input {}
+        public function getSession(): \Joomla\Session\SessionInterface {}
+        public function isClient(string $identifier): bool {}
+        public function enqueueMessage(string $msg, string $type = 'message'): void {}
+    }
+}
+
+namespace Joomla\CMS\User {
+    class User
+    {
+        public int $id = 0;
+        public int $block = 0;
+        public function authorise(string $action, ?string $assetname = null): bool {}
+        /** @return list<int|string> */
+        public function getAuthorisedGroups(): array {}
+    }
+    interface UserFactoryInterface
+    {
+        public function loadUserById(int $id): User;
+    }
+}
+
+namespace Joomla\CMS\Uri {
+    class Uri
+    {
+        public static function getInstance(): self {}
+        /** @param list<string> $parts */
+        public function toString(array $parts = []): string {}
+    }
+}
+
+namespace Joomla\CMS\Table {
+    class Content
+    {
+        public int|string|null $id = null;
+        public ?string $introtext = null;
+        public ?string $fulltext = null;
+    }
+}
+
+namespace Joomla\CMS\Event {
+    class AbstractEvent
+    {
+        public function getArgument(string $name, mixed $default = null): mixed {}
+        public function setArgument(string $name, mixed $value): static {}
+    }
+}
+
+namespace Joomla\CMS\Event\Table {
+    class BeforeStoreEvent extends \Joomla\CMS\Event\AbstractEvent {}
+}
+
+namespace Joomla\CMS\Event\Content {
+    class ContentPrepareEvent extends \Joomla\CMS\Event\AbstractEvent
+    {
+        public function getContext(): string {}
+        public function getItem(): \stdClass {}
+    }
+}
+
+namespace Joomla\CMS\Event\Model {
+    class PrepareDataEvent extends \Joomla\CMS\Event\AbstractEvent
+    {
+        public function getContext(): string {}
+        /** @return object|array<string, mixed> */
+        public function getData() {}
+    }
+}
+
+namespace Joomla\Module\Quickicon\Administrator\Event {
+    class QuickIconsEvent extends \Joomla\CMS\Event\AbstractEvent
+    {
+        public function getContext(): ?string {}
+    }
+}
+
+namespace Joomla\CMS\Extension {
+    interface PluginInterface {}
+}
+
+namespace Joomla\CMS\Plugin {
+    class PluginHelper
+    {
+        public static function getPlugin(string $type, ?string $plugin = null): mixed {}
+    }
+    abstract class CMSPlugin implements \Joomla\CMS\Extension\PluginInterface
+    {
+        public \Joomla\Registry\Registry $params;
+        /** @param array<string, mixed> $config */
+        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function setApplication(\Joomla\CMS\Application\CMSApplication $application): void {}
+    }
+}
+
+namespace Joomla\CMS\Installer {
+    class InstallerAdapter {}
+    interface InstallerScriptInterface
+    {
+        public function install(InstallerAdapter $adapter): bool;
+        public function update(InstallerAdapter $adapter): bool;
+        public function uninstall(InstallerAdapter $adapter): bool;
+        public function preflight(string $type, InstallerAdapter $adapter): bool;
+        public function postflight(string $type, InstallerAdapter $adapter): bool;
+    }
+}

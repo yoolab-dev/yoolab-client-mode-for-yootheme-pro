@@ -1,0 +1,95 @@
+# Yoolab Client Mode for YOOtheme Pro
+
+Your client opens the YOOtheme Pro builder and can change only the texts, images and links you released. The layout,
+the styles and every other setting stay with you. For WordPress and Joomla, open source (MIT).
+
+**Status:** in development, not released yet.
+
+YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them;
+it only uses YOOtheme Pro's extension points and ships no YOOtheme code.
+
+Changes: [`CHANGELOG.md`](CHANGELOG.md).
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) |
+| WordPress | 6.4 |
+| Joomla | 5.4.12 or 6.2.2 |
+| PHP | 8.3 |
+
+Without YOOtheme Pro the plugin does nothing. With an older version, clients cannot use the builder.
+
+## Set up
+
+**1. Say who is a client.**
+
+| CMS | Where |
+|---|---|
+| WordPress | Give the person the role **Editor**, then tick **Client Mode** on Users → Edit (or Add New). It is the capability `yoolab_client_mode`, so a role editor can give it to a whole role |
+| Joomla | Create a user group below **Manager**, choose it in System → Plugins → *System - Yoolab Client Mode for YOOtheme Pro* → **Client groups**, and put the person in it |
+
+People who manage the theme (WordPress `edit_theme_options`; Joomla Super Users and administrators of the
+templates component) are never clients, whatever is ticked.
+
+**2. Release the content.** In the builder, open an element and tick **Advanced → Client can edit**. On a section, row,
+column or grid it covers everything inside. Nothing is released until you do this. A pencil marks what is released.
+
+**3. Tell the client where to start: "Edit content".**
+
+| CMS | Where the client finds it |
+|---|---|
+| WordPress | Admin menu, page list, page editor, and the admin bar on the page itself |
+| Joomla | Dashboard, and the YOOtheme button of the article form |
+
+A client's save goes live at once. There is no approval step.
+
+## What a client can and cannot do
+
+| Can | Cannot |
+|---|---|
+| Change texts, images and links of released elements, grid items included | Add, remove, copy or move anything |
+| See the change in the preview before saving | Change styles, settings, CSS, attributes or dynamic content |
+| Edit the pages they may already edit in the CMS | Open templates, header, footer, menus, the library or the theme settings |
+| | Edit HTML and Code elements, even when released |
+
+Text is cleaned on save: no scripts, and no `uk-*` attributes. Images must come from the site's own media folder.
+
+### Good to know
+
+- **Joomla's Manager group.** By default it can open YOOtheme's whole customizer, API key included. That is how Joomla and
+  YOOtheme set it up. A Manager in a client group is limited by this plugin; any other Manager is not.
+- **The mark is part of the element.** Copy a released element, or save it to the library, and the copy is released too.
+- **Deactivating the plugin** gives clients back their plain CMS rights. On WordPress an Editor can then
+  replace a builder page through the block editor; on Joomla a Manager gets the whole customizer.
+- **Only builder pages are guarded.** Other posts and articles, and actions such as moving a page to the trash,
+  follow the person's normal role.
+- **You change the structure while a client has the page open:** the client's save is refused. They reload and edit again.
+
+## How it works
+
+The server never trusts the browser. On save and on preview it takes the *stored* layout, copies only the released values
+from the request into it, cleans them, and ignores the rest. If the submitted layout has another structure, it answers 422.
+The CMS's own editors and APIs go through the same guard, so a client cannot go around the builder.
+
+The pencils and the dimmed elements are only comfort: if a YOOtheme update breaks them, the protection stays.
+
+Client saves, and content refused on save, are written to the PHP error log as one JSON line (`"plugin":"clientmode"`), with ids and
+field names only.
+
+## Development
+
+```bash
+composer install
+composer check              # pint, PHPStan (PHP 8.3 floor), unit tests
+bin/build.sh all 0.0.0-dev  # zips in dist/
+tests/e2e/run.sh            # real WordPress and Joomla, see tests/e2e/README.md
+```
+
+`modules/clientmode` decides (who, which routes, which fields, how layouts are merged) and calls no WordPress or Joomla
+function; `modules/clientmode-wordpress` and `modules/clientmode-joomla` apply it.
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

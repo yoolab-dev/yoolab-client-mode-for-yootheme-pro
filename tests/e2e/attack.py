@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Server-side checks: every request goes straight to the server, no editor UI.
+
+Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54]. Resets the page
+before each group. The first groups are the same for both CMSs; the last ones cover what only that CMS has.
+"""
+
+import base64
+import copy
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+from html.parser import HTMLParser
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import yt  # noqa: E402
+from yt import customizer_data  # noqa: E402
+
+COMPOSE = ["docker", "compose", "-f", str(Path(__file__).parent / "lab/docker-compose.yml")]
+TARGET = (sys.argv[1:] or ["wordpress"])[0]
+JOOMLA = TARGET != "wordpress"
+Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + ("" if ok else f"  -> {str(detail)[:300]}"))
+
+
+def wp(*args):
+    out = subprocess.run(
+        [*COMPOSE, "--profile", "tools", "run", "--rm", "-T", "wp-cli", "wp", *args],
+        capture_output=True, text=True, check=True,
+    )
+    return out.stdout
+
+
+def joomla(*args):
+    command = [*COMPOSE, "exec", "-T", TARGET, "php", "/tests/seed-joomla.php"]
+    return subprocess.run([*command, *args], capture_output=True, text=True, check=True).stdout
+
+
+def reset():
+    if JOOMLA:
+        return int(joomla().strip().splitlines()[-1])
+    return int(wp("eval-file", "/tests/seed-wordpress.php").strip().splitlines()[-1])
+
+
+def stored():
+    if JOOMLA:
+        row = json.loads(joomla("state"))
+        return row["introtext"] + "\n" + row["fulltext"]
+    return wp("post", "get", str(PID), "--field=post_content")
+
+
+class Handlers(HTMLParser):
+    """Collects real on* attributes: `src="x onerror=…"` is only text inside one attribute."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.found = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        self.found += [name for name, value in attrs if name.startswith("on") and value != "void 0"]
+
+
+def tree(content):
+    return json.loads(re.search(r"<!--\s?({.*})\s?-->", content).group(1))
+
+
+def load(session):
+    session.open_customizer()
+    _, html = session.preview(PAGE, {"config": []})
+    return customizer_data(html).get("page")
+
+
+def column(page, section=0):
+    return page["content"]["children"][section]["children"][0]["children"][0]["children"]
+
+
+def strip(node, content=("content", "title", "link")):
+    """The layout without its content values: must never change through a client."""
+    node = copy.deepcopy(node)
+    for key in content:
+        node.get("props", {}).pop(key, None)
+    node["children"] = [strip(c, content) for c in node.get("children", [])]
+    return node
+
+
+PID = reset()
+PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
+if JOOMLA:
+    yt.STYLE = int(joomla("style"))
+client = Session("client")
+page = load(client)
+original = tree(stored())
+
+print("\n# Released changes go live")
+p = copy.deepcopy(page)
+column(p)[0]["props"]["content"] = "New headline <strong>ok</strong>"
+column(p, 1)[1]["children"][0]["props"]["title"] = "New item"
+status, body = client.save(p)
+after = tree(stored())
+_, public = client.request(PAGE)
+check("marked headline saved", status == 200 and "New headline <strong>ok</strong>" in public, (status, body))
+check("inherited grid item saved", "New item" in public)
+check("agency HTML kept byte for byte", 'onclick=\\"void 0\\"' in stored(), stored())
+load(client)
+check("editor-only flag is not stored", "yoolab_client_open" not in stored())
+
+print("\n# Everything else is dropped")
+PID = reset(); page = load(client); base = tree(stored())
+client.save(page)  # normalised by YOOtheme's own load/save, no change
+base = tree(stored())
+p = load(client)
+column(p)[0]["props"].update(content="Allowed", title_element="h6", css=".el{color:red}", attributes="onclick=alert(1)", **{"class": "hacked"})
+column(p)[1]["props"].update(content="<p>HACKED unmarked</p>", yoolab_client=True)
+column(p)[2]["props"]["content"] = "<script>alert('html')</script>"
+column(p)[3]["props"]["content"] = "HACKED bound"
+column(p)[0]["source"] = {"query": {"name": "users"}, "props": {"content": {"name": "email"}}}
+p["content"]["children"][0]["props"]["style"] = "primary"
+status, body = client.save(p)
+raw = stored()
+check("save accepted, released value applied", status == 200 and "Allowed" in raw, (status, body))
+for bad in ("HACKED", "alert(", "hacked", "h6", '"users"', '"primary"'):
+    check(f"dropped: {bad}", bad not in raw)
+check("structure and settings identical", strip(tree(raw)) == strip(base))
+
+print("\n# Hostile content in a released field")
+for label, value, bad in (
+    ("script tag", "A<script>alert(1)</script>", "<script"),
+    ("event handler", '<img src=x onerror="alert(1)">', "onerror"),
+    ("javascript link", '<a href="javascript:alert(1)">x</a>', "javascript:"),
+    ("uk attribute", '<a data-uk-tooltip="title: <img src=x onerror=alert(1)>" uk-tooltip="x">x</a>', "uk-tooltip"),
+    ("iframe", '<iframe src="https://evil.test"></iframe>', "iframe"),
+    ("comment breakout", 'x --> <script>alert(2)</script> <!-- {"type":"layout"} -->', "alert(2)</script>"),
+):
+    p = load(client)
+    column(p)[0]["props"]["content"] = value
+    status, _ = client.save(p)
+    raw = stored()
+    value = column({"content": tree(raw)})[0]["props"].get("content", "")
+    clean = not Handlers(value).found and not Handlers(raw.split("<!--")[0]).found if bad == "onerror" else bad not in raw
+    check(f"cleaned: {label}", status == 200 and clean and tree(raw)["type"] == "layout", value)
+p = load(client)
+item = column(p, 1)[1]["children"][0]["props"]
+item.update(link="javascript:alert(1)", title="<b onclick=x>T</b>", image="https://evil.test/x.png")
+client.save(p)
+raw = stored()
+check("cleaned: link, plain text and external image", not re.search(r"javascript:|onclick=x|evil\.test", raw), raw)
+
+print("\n# Structure")
+for label, change in (
+    ("remove an element", lambda c: c.pop(1)),
+    ("duplicate an element", lambda c: c.append(copy.deepcopy(c[0]))),
+    ("reorder different elements", lambda c: c.insert(0, c.pop(1))),
+    ("change an element's type", lambda c: c[1].update(type="html")),
+):
+    p = load(client); before = stored()
+    change(column(p))
+    status, _ = client.save(p)
+    check(f"refused: {label}", status == 422 and stored() == before, status)
+p = load(client); before = stored()
+p["content"] = None
+status, _ = client.save(p)
+check("refused: empty layout", status == 422 and stored() == before, status)
+
+print("\n# Preview")
+p = load(client)
+column(p)[0]["props"]["content"] = "Preview ok"
+column(p)[1]["props"]["content"] = "<p>PREVIEWHACK</p>"
+column(p)[1]["source"] = {"query": {"name": "users"}, "props": {"content": {"name": "email"}}}
+status, html = client.preview(PAGE, {"page": {"id": PID, "content": p["content"]}, "config": [
+    {"type": "CHANGE", "path": ["logo", "text"], "value": "CONFIGHACK"},
+    {"type": "CHANGE", "path": ["site_title"], "value": "CONFIGHACK"}, {"type": "CHANGE", "path": ["custom_js"], "value": "<script>CONFIGHACK</script>"}]})
+check("released change is previewed", status == 200 and "Preview ok" in html)
+check("unreleased change is not rendered", "PREVIEWHACK" not in html and "@example.test" not in html)
+check("sent theme settings are ignored", "CONFIGHACK" not in html)
+_, html = client.request(PAGE)
+check("preview is not published", "Preview ok" not in html)
+evil = {"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [{"type": "html", "props": {"content": "INJECTED"}}]}]}]}]}
+_, html = client.preview(PAGE, {"page": {"id": PID, "content": evil}, "template": {"id": "x", "layout": evil}})
+check("invented layout is not rendered", "INJECTED" not in html)
+
+print("\n# Other users and pages")
+p = load(client); keep = copy.deepcopy(p)
+admin = Session("admin")
+q = load(admin); column(q)[0]["props"]["content"] = "Agency edit"
+status, _ = admin.save(q)
+check("agency still saves freely", status == 200 and "Agency edit" in stored(), status)
+column(keep)[0]["props"]["content"] = "Late client edit"
+status, body = client.save(keep, overwrite=True)
+check("client cannot overwrite a newer version", "hasCollision" in body and "Agency edit" in stored(), (status, body))
+author = Session("client_author"); author.open_customizer()
+status, _ = author.save(keep)
+check("client without rights on the page: 403", status == 403, status)
+_, html = author.preview(PAGE, {"config": []})
+check("...and does not receive its layout", "page" not in customizer_data(html))
+status, body = client.route("builder/pages")
+check("page list: only builder pages the client may edit", status == 200 and [x["id"] for x in json.loads(body)] == [PID], (status, body))
+status, body = author.route("builder/pages")
+check("page list: empty for a client without rights", status == 200 and json.loads(body) == [], (status, body))
+
+
+def wordpress_doors():
+    global PID
+    plain = Session("plain"); status, _, _ = plain.open_customizer()
+    check("Editor who is not a client: still 403", status == 403, status)
+    plain.csrf = client.csrf
+    status, _ = plain.save(keep)
+    check("...cannot save either", status in (400, 401, 403), status)
+
+    print("\n# Around the builder: WordPress' own editor and REST API")
+    PID = reset(); before = stored()
+    layout = '<!-- {"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"html","props":{"content":"RESTHACK"}}]}]}]}]} -->'
+    status, _ = client.rest(f"pages/{PID}", {"content": layout})
+    check("REST cannot replace a builder page", "RESTHACK" not in stored() and stored() == before, status)
+    status, _ = client.rest(f"pages/{PID}", {"content": "plain text"})
+    check("REST cannot remove the layout", stored() == before, status)
+    status, _ = client.rest(f"pages/{PID}/autosaves", {"content": layout})
+    _, revisions = client.rest(f"pages/{PID}/autosaves?context=edit")
+    check("autosaves cannot carry another layout", "RESTHACK" not in revisions, status)
+    status, body = client.rest("pages", {"title": "x", "content": layout, "status": "draft"})
+    new = json.loads(body).get("id") if status == 201 else None
+    _, body = client.rest(f"pages/{new}?context=edit") if new else (0, "")
+    check("a new page cannot bring its own layout", "RESTHACK" not in body, body)
+    if new:
+        client.rest(f"pages/{new}?force=true", method="DELETE")
+    status, body = client.rest("posts", {"title": "Plain post", "content": "<p>Normal text</p>", "status": "draft"})
+    new = json.loads(body).get("id") if status == 201 else None
+    check("normal posts still work", status == 201 and "Normal text" in body, (status, body))
+    if new:
+        client.rest(f"posts/{new}?force=true", method="DELETE")
+    status, _ = client.rest(f"pages/{PID}", {"title": "Client page"})
+    check("title still editable on a builder page", status == 200 and stored() == before, status)
+
+    print("\n# Ways in and the user screen")
+    _, html = client.request("/wp-admin/edit.php?post_type=page")
+    check("page list: Edit content", html.count(">Edit content</a>") == 1 and "yootheme=customizer" in html)
+    check("admin menu: Edit content", "Edit content</div>" in html)
+    _, html = client.request(PAGE)
+    check("admin bar on the page: Edit content", "wp-admin-bar-yoolab-client-mode" in html)
+    _, html = client.request(f"/wp-admin/post.php?post={PID}&action=edit")
+    check("post editor: the locked YOOtheme box becomes a link", 'link.className = "tm-button"' in html and "Edit content" in html)
+    _, html = author.request(PAGE)
+    check("no way in for a page the client may not edit", "yoolab-client-mode" not in html)
+    _, html = plain.request("/wp-admin/edit.php?post_type=page")
+    check("no way in for an Editor who is not a client", ">Edit content<" not in html)
+    user = int(wp("user", "get", "plain", "--field=ID"))
+    caps = lambda: wp("user", "list-caps", "plain")  # noqa: E731
+    _, html = admin.request(f"/wp-admin/user-edit.php?user_id={user}")
+    fields = {k: v for k, v in re.findall(r'<input type="hidden"[^>]* name="([^"]+)" value="([^"]*)"', html)}
+    form = {**fields, "email": "plain@example.test", "nickname": "plain", "role": "editor", "action": "update", "user_id": user}
+    check("user screen shows the checkbox", 'name="yoolab_client_mode"' in html and "yoolab_client_mode_nonce" in fields)
+    admin.request(f"/wp-admin/user-edit.php?user_id={user}", {**form, "yoolab_client_mode": "1"})
+    on = "yoolab_client_mode" in caps()
+    admin.request(f"/wp-admin/user-edit.php?user_id={user}", form)
+    check("user screen turns a client on and off", on and "yoolab_client_mode" not in caps(), (on, caps()))
+    _, own = admin.request("/wp-admin/user-new.php")
+    check("Add New User has the checkbox too", 'name="yoolab_client_mode"' in own)
+    # WordPress asks for new nonces only after half a day, so the filter is called directly.
+    renewed = {name: json.loads(wp("eval", f"wp_set_current_user(get_user_by('login', '{name}')->ID);"
+                                   "echo json_encode(apply_filters('wp_refresh_nonces', [], ['yootheme-customizer-tokens' => true], 'x'));"))
+               for name in ("client", "plain")}
+    check("long sessions: a client's tokens are renewed", {"csrf", "session"} == set(renewed["client"].get("yootheme-customizer-tokens", {})), renewed)
+    check("...an Editor who is not a client gets none", "yootheme-customizer-tokens" not in renewed["plain"], renewed)
+
+    print("\n# Other routes")
+    for method, route in (("GET", "builder/template"), ("GET", "finder"),
+                          ("GET", "widget"), ("GET", "wordpress/users"), ("GET", "wordpress/posts"), ("GET", "cache"), ("GET", "systemcheck"),
+                          ("POST", "customizer"), ("POST", "builder/library"), ("DELETE", "builder/library"), ("POST", "builder/template"),
+                          ("POST", "builder/encode"), ("POST", "builder/image"), ("POST", "import"), ("POST", "theme/style"), ("POST", "cache/clear"), ("POST", "widget")):
+        status, _ = client.route(route, {"config": {"a": 1}} if method != "GET" else None, method)
+        check(f"403: {method} {route}", status == 403, status)
+    for route in ("builder/library", "builder/schema", "theme/styles"):
+        status, body = client.route(route)
+        check(f"empty list: GET {route}", status == 200 and body.strip() == "[]", (status, body))
+    status, html = client.request("/wp-admin/customize.php")
+    check("WordPress customizer stays closed", status == 403, status)
+
+
+def joomla_doors():
+    global PID
+    print("\n# Joomla: people")
+    plain = Session("plain")
+    status, _, data = plain.open_customizer()
+    check("Manager who is not a client: YOOtheme's own access is unchanged", status == 200 and data["config"], status)
+    status, _, data = Session("siteadmin").open_customizer()
+    check("Administrator in the client group: still agency", status == 200 and data["config"], status)
+
+    print("\n# Ways in")
+    _, html = client.request(client.ADMIN)
+    check("dashboard: Edit content", "Edit content" in html and "p=customizer" in html)
+    _, html = plain.request(plain.ADMIN)
+    check("no dashboard icon for others", "Edit content" not in html)
+    _, html = client.request(f"{client.ADMIN}?option=com_content&task=article.edit&id={PID}")
+    check("article form: button leads to the builder", re.search(r'yootheme\.articles = \{"url":"[^"]*customizer', html) is not None)
+    _, html = client.request(f"{client.ADMIN}?option=com_content&view=article&layout=edit")
+    check("no button on a new article", re.search(r"yootheme\.articles = \[\]", html) is not None)
+
+    print("\n# Around the builder: Joomla's article form and Web Services API")
+    PID = reset()
+    before = stored()
+    evil = json.dumps({"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [
+        {"type": "html", "props": {"content": "FORMHACK"}}]}]}]}]})
+    layout = f"<!-- {evil} -->"
+
+    # YOOtheme reads `jform.articletext` on every article save, this route included. Fresh page each time: a stale one
+    # stops at the collision check and proves nothing.
+    def smuggle(label, send):
+        reset()
+        fresh = load(client)
+        column(fresh)[0]["props"]["content"] = f"Real save {label}"
+        status, body = send(base64.b64encode(json.dumps(fresh).encode()).decode())
+        raw = stored()
+        check(f"save route cannot smuggle a form layout: {label}", f"Real save {label}" in raw and "FORMHACK" not in raw, (status, body))
+
+    token = {"X-XSRF-Token": client.csrf}
+    smuggle("JSON", lambda page: client.route("page", {"page": page, "jform": {"articletext": layout}}))
+    smuggle("form", lambda page: client.request(
+        client.route_url("page", {}), urllib.parse.urlencode({"page": page, "jform[articletext]": layout}).encode(), token))
+    smuggle("query", lambda page: client.request(
+        client.route_url("page", {"jform[articletext]": layout}), json.dumps({"page": page}).encode(),
+        {**token, "Content-Type": "application/json"}))
+
+    PID = reset()
+    before = stored()
+    opened, (status, _) = client.article_form(PID, {"jform[title]": "Client page renamed", "jform[articletext]": "<p>FORMHACK</p>" + layout})
+    row = json.loads(joomla("state"))
+    check("article form: title is saved", opened and row["title"] == "Client page renamed", (opened, status, row["title"]))
+    check("article form cannot replace the layout", stored() == before, stored())
+    client.article_form(PID, {"jform[articletext]": "<p>plain</p>"})
+    check("article form cannot remove the layout", stored() == before, stored())
+    copy_title = f"Form copy {time.time_ns()}"
+    client.article_form(PID, {"jform[articletext]": layout, "jform[title]": copy_title, "jform[alias]": ""}, "article.save2copy")
+    copy_row = joomla("find", copy_title)
+    check("save as copy cannot carry another layout", copy_row.strip() != "null" and "FORMHACK" not in copy_row, copy_row)
+
+    PID = reset()
+    before = stored()
+    status, body = client.api(f"content/articles/{PID}", {"introtext": "x", "fulltext": layout}, "PATCH")
+    check("API cannot replace a builder article", stored() == before, (status, body))
+    status, body = client.api(f"content/articles/{PID}", {"articletext": "<p>gone</p>"}, "PATCH")
+    check("API cannot remove the layout", stored() == before, (status, body))
+    status, body = client.api(f"content/articles/{PID}", {"title": "Client page"}, "PATCH")
+    check("API still edits the title (so the checks above are real)", status == 200 and stored() == before, (status, body))
+    title = f"API article {int(time.time())}"
+    article = {"title": title, "catid": 2, "language": "*", "articletext": layout, "metakey": "", "metadesc": ""}
+    status, body = client.api("content/articles", article)
+    check("a new article cannot bring its own layout", status == 200 and "FORMHACK" not in joomla("find", title), (status, body))
+    status, body = client.api("content/articles", {**article, "title": title + "b", "articletext": "<p>Normal text</p>"})
+    check("normal articles still work", status == 200 and "Normal text" in joomla("find", title + "b"), (status, body))
+
+    print("\n# Other routes")
+    for method, route in (("GET", "module"), ("POST", "module"), ("GET", "modules"), ("GET", "positions"), ("GET", "systemcheck"),
+                          ("GET", "cache"), ("POST", "cache/clear"), ("POST", "import"), ("POST", "customizer"),
+                          ("GET", "builder/template"), ("POST", "builder/template"), ("DELETE", "builder/template"),
+                          ("POST", "builder/template/reorder"), ("POST", "theme/newsletter/list"), ("GET", "joomla/articles"),
+                          ("GET", "joomla/users"), ("GET", "joomla/menu-items"), ("GET", "joomla/modules"), ("POST", "builder/encode"),
+                          ("POST", "builder/library"), ("DELETE", "builder/library"), ("GET", "theme/style"), ("POST", "theme/style"),
+                          ("GET", "styler/library"), ("POST", "styler/library"), ("DELETE", "styler/library"), ("POST", "builder/image")):
+        status, _ = client.route(route, {"config": {"a": 1}} if method != "GET" else None, method)
+        check(f"403: {method} {route}", status == 403, status)
+    for route in ("builder/library", "builder/schema", "theme/styles"):
+        status, body = client.route(route)
+        check(f"empty list: GET {route}", status == 200 and body.strip() == "[]", (status, body))
+    for option in ("com_templates&view=styles", "com_modules", "com_config", f"com_templates&task=style.edit&id={yt.STYLE}"):
+        status, html = client.request(f"{client.ADMIN}?option={option}")
+        check(f"Joomla keeps closed: {option}", status == 403 or "adminForm" not in html, status)
+
+
+(joomla_doors if JOOMLA else wordpress_doors)()
+print("\n# Session")
+bad = Session("client"); load(bad); bad.csrf = "0000000000"
+status, _ = bad.save(keep)
+check("save without a valid token is refused", status in (400, 401, 403), status)
+status, html, data = client.open_customizer()
+check("theme settings and API key stay on the server", "SENTINEL" not in html + json.dumps(data))
+
+reset()
+print(f"\n{sum(results)}/{len(results)} passed")
+sys.exit(0 if all(results) else 1)

@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+use ClientMode\Content;
+use ClientMode\ElementType;
+
+it('knows what is content', function (string $type, string $name, array $field, ?string $kind) {
+    expect(Content::kind($type, $name, $field))->toBe($kind);
+})->with([
+    ['headline', 'content', ['type' => 'editor'], 'html'],
+    ['headline', 'link', ['type' => 'link'], 'link'],
+    ['image', 'image', ['type' => 'image'], 'image'],
+    ['image', 'image_alt', [], 'text'],
+    ['headline', 'id', [], null],
+    ['headline', 'class', [], null],
+    ['headline', 'attributes', ['type' => 'textarea'], null],
+    ['headline', 'css', ['type' => 'editor', 'editor' => 'code'], null],
+    ['headline', 'content', ['type' => 'editor', 'editor' => 'code'], null],
+    ['html', 'content', ['type' => 'editor'], null],
+    ['code', 'content', ['type' => 'editor'], null],
+]);
+
+$type = fn(): array => [
+    'name' => 'headline',
+    'fields' => [
+        'content' => ['type' => 'editor', 'source' => true, 'show' => 'x'],
+        'title_element' => ['type' => 'select'],
+        'items' => ['type' => 'content-items'],
+    ],
+    'fieldset' => ['default' => ['type' => 'tabs', 'fields' => [
+        ['title' => 'Content', 'fields' => ['content']],
+        ['title' => 'Advanced', 'fields' => ['title_element']],
+    ]]],
+];
+
+it('gives the agency one checkbox, first in the Advanced tab', function () use ($type) {
+    $out = ElementType::filter($type(), false);
+    expect($out['fieldset']['default']['fields'][1]['fields'])->toBe(['yoolab_client', 'title_element'])
+        ->and($out['fields']['yoolab_client']['type'])->toBe('checkbox');
+});
+
+it('gives the agency a tab of its own where there is no Advanced tab', function () use ($type) {
+    $in = $type();
+    unset($in['fieldset']['default']['fields'][1]);
+    expect(ElementType::filter($in, false)['fieldset']['default']['fields'])->toHaveCount(2);
+});
+
+it('gives a client the content fields only, without dynamic content', function () use ($type) {
+    $out = ElementType::filter($type(), true);
+    expect(array_keys($out['fields']))->toBe(['content', 'items', '_yoolab_client_locked'])
+        ->and($out['fields']['content'])->not->toHaveKey('source')
+        ->and($out['fields']['content']['show'])->toBe('yoolab_client_open && !yoolab_client_bound_content && (x)');
+});
+
+it('leaves types without fields alone', function () {
+    expect(ElementType::filter(['name' => 'x'], true))->toBe(['name' => 'x']);
+});

@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClientMode\Joomla;
+
+defined('_JEXEC') or exit;
+
+use ClientMode\LayoutGuard;
+use ClientMode\LayoutMerger;
+use Joomla\CMS\Event\Content\ContentPrepareEvent;
+use Joomla\CMS\Factory;
+use Joomla\CMS\User\UserFactoryInterface;
+use YOOtheme\Builder;
+use YOOtheme\Builder\Joomla\ArticleHelper;
+use YOOtheme\Config;
+use YOOtheme\Theme\Joomla\CustomizerSession;
+
+use function YOOtheme\app;
+
+/** The live preview renders whatever the browser sends: a client's preview shows the rebuilt page and nothing else. */
+final class PreviewGuard
+{
+    /**
+     * `theme.init`, before YOOtheme's LoadCustomizerSession applies what the browser sent: keep the page only. The
+     * front-end session may still hold settings of an agency user in the same browser, so it is replaced too.
+     */
+    public static function dropSettings(): void
+    {
+        $app = Factory::getApplication();
+        if (!$app->isClient('site')) {
+            return;
+        }
+        $input = $app->getInput();
+        $session = app(CustomizerSession::class);
+        $userId = $session->verify($input->post->get('customizer_session') ?? '')
+            ?? $session->verify($input->cookie->get('yootheme_session') ?? '');
+        $user = $userId === null ? null : Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($userId);
+        if (!JoomlaAudience::is($user)) {
+            return;
+        }
+        JoomlaAudience::$previewer = $user;
+
+        $data = json_decode((string) base64_decode((string) $input->post->getBase64('customizer', ''), true), true);
+        $keep = ['config' => [], 'admin' => true, 'user_id' => $userId];
+        if (is_array($data)) {
+            $page = is_array($data['page'] ?? null) ? ['page' => $data['page']] : [];
+            $input->post->set('customizer', base64_encode((string) json_encode($keep + $page)));
+        }
+        $app->getSession()->set('yootheme_session', $keep);
+    }
+
+    /**
+     * `onContentPrepare`, before YOOtheme renders the previewed article.
+     *
+     * @param ContentPrepareEvent $event
+     */
+    public static function rebuild($event): void
+    {
+        $config = app(Config::class);
+        $page = JoomlaAudience::$previewer === null ? null : $config->get('req.customizer.page');
+        if (JoomlaAudience::$previewer === null || !$page) {
+            return;
+        }
+        $config->del('req.customizer.page');
+
+        $article = $event->getContext() === 'com_content.article' && ArticleHelper::isArticleView() ? $event->getItem() : null;
+        if ($article === null || !is_array($page) || empty($page['content'])
+            || !JoomlaAudience::mayEdit(JoomlaAudience::$previewer, (int) $article->id, (int) $article->created_by)) {
+            return;
+        }
+        $layout = LayoutGuard::rebuild(
+            app(Builder::class),
+            ArticleHelper::matchContent((string) $article->fulltext),
+            // Objects again: the merger tells {} from [].
+            json_decode((string) json_encode($page['content'])),
+            Sanitizer::sanitize(...),
+            'preview',
+            (int) $article->id,
+            (int) JoomlaAudience::$previewer->id,
+        );
+        if ($layout !== null) {
+            $config->set('req.customizer.page', ['id' => (int) $article->id, 'content' => $layout]);
+        }
+    }
+
+    /** `onContentPrepare` after YOOtheme: tell the editor what is released. */
+    public static function annotate(): void
+    {
+        $config = app(Config::class);
+        $content = JoomlaAudience::$previewer === null ? null : $config->get('customizer.page.content');
+        if ($content instanceof \stdClass && !isset($content->props->{LayoutMerger::OPEN})) {
+            $config->set('customizer.page.content', LayoutMerger::annotate($content));
+        }
+    }
+}
