@@ -13,3 +13,9 @@ All notable changes to this project are documented here. Versions follow [Semant
 - "Edit content": admin menu, page list, page editor and admin bar (WordPress); dashboard and article form (Joomla).
 - A pencil on released elements, for the agency and the client; clients see the others dimmed.
 - Builder pages are guarded for clients in the CMS's own editors and APIs too.
+
+### Fixed
+
+- WordPress: a client could hide a whole page layout, scripts included, inside the address of a released image or the
+  description of a media file. Such an address is now refused, and a layout in a client's media description is dropped.
+  If you tried a development build with real clients, update and check the pages they saved.

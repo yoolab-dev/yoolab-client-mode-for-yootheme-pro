@@ -38,7 +38,10 @@ final class Sanitizer
         return str_replace('-->', '--&gt;', $tags->get_updated_html());
     }
 
-    /** Only files of this site's uploads folder, as the media library returns them. */
+    /**
+     * Only files of this site's uploads folder, as the media library returns them. The address is printed as it is, in
+     * front of the layout comment: with `<` and braces it could bring a layout of its own.
+     */
     private static function image(string $value): string
     {
         if ($value === '') {
@@ -49,7 +52,8 @@ final class Sanitizer
 
         return str_starts_with($path, "{$uploads}/")
             && !str_contains($path, '..')
-            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/i', $path) === 1
+            && preg_match('/["\'<>\\\\{}\x00-\x1F\x7F]/', $path) !== 1
+            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/iD', $path) === 1
                 ? $value
                 : '';
     }
