@@ -85,6 +85,8 @@ delete_post_meta($id, '_edit_lock');
 // A sentinel secret, to prove the client never receives theme settings.
 $config = json_decode((string) get_theme_mod('config', '{}'), true) ?: [];
 $config['yootheme_apikey'] = 'SENTINEL-API-KEY';
+// For ui-agency.js: a builder where clients never get to.
+$config['footer']['content'] = json_decode('{"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"text","props":{"content":"Lab footer"}}]}]}]}]}', true);
 set_theme_mod('config', json_encode($config, JSON_UNESCAPED_SLASHES));
 $plain = get_page_by_path('plain-page');
 echo $plain ? $plain->ID : wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Plain page', 'post_name' => 'plain-page', 'post_content' => '<p>Plain text</p>']), "\n";

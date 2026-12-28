@@ -21,7 +21,7 @@ async page => {
 
   const items = page.locator('.el-item a[data-caption]');
   const count = await items.count();
-  check('the gallery is there', count === 8, count);
+  check('the gallery is there', count === 9, count);
   for (let i = 0; i < count; i++) {
     await items.nth(i).click(); await wait(900);
     const caption = page.locator('.uk-lightbox.uk-open .uk-lightbox-caption');

@@ -19,7 +19,7 @@ final class Sanitizer
             'image' => self::image($value),
             'link' => Link::clean($value),
             'attribute' => Markup::attribute(self::plain($value)),
-            default => Markup::text(self::plain($value)),
+            default => Markup::title($value, self::plain(...)),
         };
     }
 

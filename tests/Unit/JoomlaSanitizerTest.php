@@ -46,3 +46,27 @@ it('refuses an image address with markup', function () {
     expect(Sanitizer::sanitize('image', 'images/x<!-- {"a":1} -->.jpg'))->toBe('')
         ->and(Sanitizer::sanitize('image', 'images/x.jpg#joomlaImage://local-images/x.jpg?width=1&height=2'))->toBe('images/x.jpg#joomlaImage://local-images/x.jpg?width=1&height=2');
 });
+
+it('keeps the line breaks of a title and no other tag', function () {
+    expect(Sanitizer::sanitize('text', 'One<br>two<BR />three <b>four</b>'))->toBe('One<br>two<br>three four')
+        ->and(Sanitizer::sanitize('text', 'A<br onclick="alert(1)">b'))->toBe('Ab')
+        ->and(Sanitizer::sanitize('text', "A\u{E000}b"))->toBe('Ab')
+        ->and(Sanitizer::sanitize('attribute', 'One<br>two'))->toBe('Onetwo');
+});
+
+it('never lets a line break complete another tag', function (string $attack) {
+    for ($at = 0; $at <= strlen($attack); $at++) {
+        $clean = Sanitizer::sanitize('text', substr($attack, 0, $at) . '<br>' . substr($attack, $at));
+        expect(array_diff(Browser::between($clean)['live'], ['br']))->toBe([], $clean)
+            ->and(array_diff(Browser::caption($clean)['live'], ['br']))->toBe([], $clean)
+            ->and($clean)->not->toContain('<!--')->not->toContain('-->')
+            ->and(Sanitizer::sanitize('text', $clean))->toBe($clean);
+    }
+})->with([
+    'tag' => ['<img src=x onerror=alert(1)>'],
+    'encoded tag' => ['&lt;img src=x onerror=alert(1)&gt;'],
+    'numeric' => ['&#60img src=x onerror=alert(1)>'],
+    'encoded twice' => ['&amp;lt;img src=x onerror=alert(1)&amp;gt;'],
+    'layout comment' => ['<!-- {"type":"layout"} -->'],
+    'end of the comment' => ['x --> <script>alert(1)</script>'],
+]);

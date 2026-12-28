@@ -39,7 +39,7 @@ templates component) are never clients, whatever is ticked.
 
 **2. Release the content.** In the builder, open an element and tick **Advanced → Client can edit**. On a section, row,
 column or grid it covers everything inside, and the background image and title of a section or column too; a single grid item can be released on its own. Nothing is released until you do this.
-A pencil marks what is released and has something a client can change. Clients see a lock on the other elements.
+An element that is released by what is around it says so next to the checkbox. A pencil marks what is released and has something a client can change. Clients see a lock on the other elements.
 
 **3. Tell the client where to start: "Edit content".**
 
@@ -59,7 +59,7 @@ A client's save goes live at once. There is no approval step.
 | Edit the pages they may already edit in the CMS | Open templates, header, footer, menus, the library or the theme settings |
 | | Edit HTML and Code elements, even when released |
 
-Text is cleaned on save: no scripts, and no `uk-*` attributes. Images must come from the site's own media folder. Links may
+Text is cleaned on save: no scripts, and no `uk-*` attributes. Titles are plain text, line breaks (`<br>`) included. Images must come from the site's own media folder. Links may
 be pages of the site, web addresses, `mailto:`, `tel:`, `sms:` and `whatsapp:`. An image or link that is not allowed is
 refused with a message, and the page keeps the old one.
 

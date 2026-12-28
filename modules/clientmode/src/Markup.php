@@ -22,6 +22,8 @@ final class Markup
 
     private const string ATTRIBUTE = '(?<=[\s"\'/])([a-z][^\s=/"\'<>]*+)\s*+=\s*+(?:"([^"]*+)"|\'([^\']*+)\'|([^\s"\'<>]++))';
 
+    private const string BREAK = "\u{E000}";
+
     /** Plain text printed between tags. */
     public static function text(string $value): string
     {
@@ -38,6 +40,19 @@ final class Markup
         );
 
         return self::keepComment($value);
+    }
+
+    /**
+     * text() for a title: `<br>` is the one tag that agencies write into such a field, and the only one that stays.
+     *
+     * @param \Closure(string $value): string $plain the CMS's own way to take out every tag
+     */
+    public static function title(string $value, \Closure $plain): string
+    {
+        // A character without a meaning stands for the break, so a `<br>` inside another tag still goes with it.
+        $value = (string) preg_replace('~<br\s*/?>~i', self::BREAK, str_replace(self::BREAK, '', $value));
+
+        return str_replace(self::BREAK, '<br>', self::text($plain($value)));
     }
 
     /** Plain text printed inside a double-quoted attribute. */
