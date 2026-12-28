@@ -18,7 +18,8 @@ docker compose -f tests/e2e/lab/docker-compose.yml down -v   # remove the lab
 
 - `attack.py` sends requests straight to the server, as a client and as others: released changes must go live, everything else
   must be dropped or refused.
-- `ui-client.js` and `ui-agency.js` drive a real browser through `playwright-cli` (variable `PW`). `SHOTS=<dir>` keeps the screenshots.
+- `ui-client.js` and `ui-agency.js` drive a real browser through `playwright-cli` (variable `PW`). `ui-visitor.js` opens a page
+  that a hostile client filled in: no script may run, in the page, its lightbox or a list of articles. `SHOTS=<dir>` keeps the screenshots.
 - `seed-*.php` recreate the test page and users before every part.
 
 Not covered: uploading a file in the media picker, video fields, elements of other plugins, multisite, multilingual sites, Joomla's

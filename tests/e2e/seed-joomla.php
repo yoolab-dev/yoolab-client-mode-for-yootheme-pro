@@ -83,6 +83,9 @@ foreach (['core.login.api', 'core.api'] as $action) {
 }
 $run('UPDATE #__assets SET rules = ' . $db->quote(json_encode($rules)) . ' WHERE id = 1');
 
+// Worst case: this plugin turns a script link it does not recognise into a relative address, which would hide a hole of ours.
+$run("UPDATE #__extensions SET enabled = 0 WHERE type = 'plugin' AND folder = 'system' AND element = 'sef'");
+
 // A fresh Joomla starts a tour on the first admin login, which would cover the editor.
 $run('UPDATE #__guidedtours SET autostart = 0');
 

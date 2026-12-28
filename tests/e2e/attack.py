@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Server-side checks: every request goes straight to the server, no editor UI.
 
-Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54]. Resets the page
-before each group. The first groups are the same for both CMSs; the last ones cover what only that CMS has.
+Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54] [plant]. Resets the
+page before each group. "plant" only leaves a client's hostile values on the page, for the browser (ui-visitor.js). The first groups are the same for both CMSs; the last ones cover what only that CMS has.
 """
 
 import base64
@@ -100,11 +100,45 @@ def strip(node, content=("content", "title", "link")):
     return node
 
 
+ATTACK = "<img src=x onerror=alert({})>"
+ENCODED = (
+    ("encoded", html_lib.escape(ATTACK)),
+    ("encoded twice", html_lib.escape(html_lib.escape(ATTACK))),
+    ("numeric", ATTACK.replace("<", "&#60;")),
+    ("hexadecimal", ATTACK.replace("<", "&#x3C;")),
+    ("numeric, no semicolon", ATTACK.replace("<", "&#60")),
+    ("nested numeric", ATTACK.replace("<", "&amp;#60;")),
+    ("split by a tag", "&l<b></b>t;img src=x onerror=alert({})&gt;"),
+)
+
+
+def plant():
+    """The agency builds a lightbox gallery with one item per attack, a client fills it in. Every attack alerts its own number."""
+    admin = Session("admin")
+    p = load(admin)
+    grid = column(p, 1)[1]
+    grid["props"]["lightbox"] = True
+    grid["children"] = [{"type": "grid_item", "props": {"title": f"Item {i}"}} for i in range(len(ENCODED) + 1)]
+    status, _ = admin.save(p)
+    p = load(client)
+    column(p)[0]["props"]["link"] = "javascript&amp;#58;alert(200)"
+    # The files do not exist, so an `onerror` that gets out of the alt text runs.
+    items = [node["props"] for node in column(p, 1)[1]["children"]]
+    for i, (_, value) in enumerate(ENCODED):
+        items[i].update(image=f"{FOLDER}/{i}.jpg", title=value.format(10 + i), content=f"<p>{value.format(20 + i)}</p>",
+                        image_alt=f'x" onerror="alert({100 + i})')
+    items[-1].update(image=f"{FOLDER}/normal.jpg", title='Tom & "Ann" <3', content="<p>A <strong>bold</strong> caption, 1 &lt; 2</p>")
+    return [status, client.save(p)[0]]
+
+
+FOLDER = "images" if JOOMLA else "wp-content/uploads"
 PID = reset()
 PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
 if JOOMLA:
     yt.STYLE = int(joomla("style"))
 client = Session("client")
+if sys.argv[2:] == ["plant"]:
+    sys.exit(0 if plant() == [200, 200] else 1)
 page = load(client)
 original = tree(stored())
 
@@ -164,7 +198,6 @@ check("cleaned: link, plain text and external image", not re.search(r"javascript
 
 print("\n# Hostile values in the saved HTML, the lightbox and links")
 PID = reset()
-FOLDER = "images" if JOOMLA else "wp-content/uploads"
 layout = json.dumps({"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [
     {"type": "html", "props": {"content": "IMAGEHACK"}}]}]}]}]})
 
@@ -187,16 +220,7 @@ check("alt text cannot leave its attribute", not Handlers(intro).found, intro)
 save_item(image_alt='He said "hi"')
 shown = column(load(client), 1)[1]["children"][0]["props"].get("image_alt")
 check("quotes in an alt text come back as typed", shown == 'He said "hi"', shown)
-attack = "<img src=x onerror=alert(1)>"
-for label, value in (
-    ("encoded", html_lib.escape(attack)),
-    ("encoded twice", html_lib.escape(html_lib.escape(attack))),
-    ("numeric", attack.replace("<", "&#60;")),
-    ("hexadecimal", attack.replace("<", "&#x3C;")),
-    ("numeric, no semicolon", attack.replace("<", "&#60")),
-    ("nested numeric", attack.replace("<", "&amp;#60;")),
-    ("split by a tag", "&l<b></b>t;img src=x onerror=alert(1)&gt;"),
-):
+for label, value in ENCODED:
     status, item, _ = save_item(title=value, content=f"<p>{value}</p>")
     values = [item.get("title", ""), item.get("content", "")]
     check(f"no live markup in a lightbox caption: {label}", status == 200 and not any(Handlers(v).found + Handlers(caption(v)).found for v in values), values)
@@ -207,8 +231,8 @@ for value in ("javascript&#58;alert(1)", "javascript&#58alert(1)", "javascript&#
     _, item, _ = save_item(link=value)
     link = item.get("link", "")
     check(f"link with a hidden scheme: {value}", not html_lib.unescape(html_lib.unescape(link)).startswith("javascript:"), link)
-_, item, _ = save_item(link="mailto:a@example.test")
-check("normal link still saved", item.get("link") == "mailto:a@example.test", item)
+_, item, _ = save_item(link="mailto:a@example.org")
+check("normal link still saved", item.get("link") == "mailto:a@example.org", item)
 
 print("\n# Structure")
 for label, change in (
