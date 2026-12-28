@@ -3,7 +3,8 @@
 Your client opens the YOOtheme Pro builder and can change only the texts, images and links you released. The layout,
 the styles and every other setting stay with you. For WordPress and Joomla, open source (MIT).
 
-**Status:** in development, not released yet.
+**Status:** 0.1.0, first release. Install the zip for your CMS from the
+[releases page](https://github.com/yoolab-dev/yoolab-client-mode-for-yootheme-pro/releases).
 
 YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them;
 it only uses YOOtheme Pro's extension points and ships no YOOtheme code.
