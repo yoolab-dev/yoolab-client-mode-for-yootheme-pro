@@ -22,7 +22,7 @@ Only the latest release gets security fixes.
 - **Who is a client:** WordPress capability `yoolab_client_mode` without `edit_theme_options`; Joomla member of a chosen
   group without `core.admin` on `com_templates`.
 - **Allowed on purpose:** what the person's own role allows outside builder pages (other posts and articles, trash,
-  media uploads).
+  media uploads). SVG files are the exception on WordPress: a client's upload must be a plain drawing.
 - **Fail closed:** when the YOOtheme version is unknown or below 5.0.60, a client gets no access to the builder.
 - **Not a boundary:** the icons, dimmed elements and hidden buttons in the editor. The server decides.
 - **Data:** the plugin sets no cookies, makes no external requests and logs no content, names or tokens.

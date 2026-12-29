@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - unreleased
+
+### Security
+
+Update if people you do not fully trust edit pages as clients.
+
+- **A text could carry a script into the page.** A text that looks like the address of an image or link, typed into a title, an
+  alternative text or a link title, could end its place in the page and run as a script for every visitor. YOOtheme Pro completes
+  such addresses in the finished page and did it inside texts too. Affected: WordPress, and Joomla only when its plugin
+  "System - SEF" is off (it is on by default).
+- **WordPress: an SVG file could carry a script into the page.** YOOtheme Pro accepts SVG files from everybody who may upload, and
+  its option "Make SVG stylable with CSS" prints them into the page. SVG files a client uploads are now checked: a file with
+  anything besides a drawing is refused, with the reason. Joomla checks them itself. The agency's uploads are not touched.
+- **An address of several megabytes in a link kept the server busy** for minutes. Links are now limited to 8,192 characters.
+
+**After the update**, look once through the texts and SVG files that such clients saved earlier: what is already stored is not
+changed, and saving a page without editing the text does not clean it. Delete or retype what looks odd.
+
 ## [0.2.0] - 2026-12-28
 
 Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.
