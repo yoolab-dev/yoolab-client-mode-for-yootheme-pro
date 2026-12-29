@@ -48,7 +48,7 @@ browser() { # <target> <port>
         [[ "$flow" != visitor ]] || python3 "$here/attack.py" "$target" plant || failed=1
         sed "s/'CMS'/'$target'/; s/PORT/$port/; s/PLAIN/$plain/g; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" >"$shots/$target-$flow.js"
         echo "== $target, browser, $flow"
-        out="$("$pw" -s="$session" --raw run-code --filename="$shots/$target-$flow.js" 2>&1 | sed 's/\\n/\n/g; s/^"//; s/"$//')"
+        out="$("$pw" -s="$session" --raw run-code --filename="$shots/$target-$flow.js" 2>&1 | sed 's/\\n/\n/g; s/^"//; s/"$//')" || true # a crashed flow prints its error, which has no PASS
         echo "$out"
         if grep -q '^FAIL' <<<"$out" || ! grep -q '^PASS' <<<"$out"; then failed=1; fi
     done
