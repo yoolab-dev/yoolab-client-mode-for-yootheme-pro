@@ -6,6 +6,7 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Typed;
 use ClientMode\Access;
 use ClientMode\LayoutGuard;
 use ClientMode\PageRequest;
@@ -35,6 +36,7 @@ final class RouteGuard
      * No class-typed parameter: YOOtheme would resolve it from its container instead of passing the request.
      *
      * @param Request $request
+     * @param callable(Request): Response $next
      */
     public function handle($request, callable $next): Response
     {
@@ -71,7 +73,7 @@ final class RouteGuard
     {
         $pages = json_decode((string) $response->getBody(), true);
         $pages = array_filter(is_array($pages) ? $pages : [], function (mixed $page): bool {
-            $article = is_array($page) ? Articles::stored((int) ($page['id'] ?? 0)) : null;
+            $article = is_array($page) ? Articles::stored(Typed::int($page['id'] ?? 0)) : null;
 
             return $article !== null
                 && JoomlaAudience::mayEdit($this->user, (int) $article->id, (int) $article->created_by)

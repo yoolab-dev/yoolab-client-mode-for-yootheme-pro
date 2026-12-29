@@ -17,6 +17,7 @@ namespace Joomla\Database {
         public function setQuery($query): static;
         /** @return (\stdClass&object{id: int|string, created_by: int|string, introtext: string, fulltext: string})|null */
         public function loadObject(): ?object;
+        public function loadResult(): mixed;
         /** @return list<\stdClass> */
         public function loadObjectList(): array;
         /**

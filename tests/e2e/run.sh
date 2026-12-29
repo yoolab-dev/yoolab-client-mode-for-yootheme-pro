@@ -20,8 +20,8 @@ version="${VERSION:-0.0.0-dev}"
 session=clientmode-e2e
 failed=0
 
-dc() { docker compose -f "$here/lab/docker-compose.yml" "$@"; }
-wp() { dc --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
+dc() { "$here/lab/compose.sh" "$@"; }
+wp() { dc run --rm -T wp-cli wp "$@" 2>/dev/null; }
 seed() { # <target> [arguments]
     local target="$1"
     shift
@@ -62,9 +62,9 @@ if ((ui)); then
 fi
 for target in "${targets[@]}"; do
     case "$target" in
-        wordpress) port=8680 ;;
-        joomla) port=8690 ;;
-        joomla54) port=8691 ;;
+        wordpress) port=8850 ;;
+        joomla) port=8851 ;;
+        joomla54) port=8852 ;;
         *) echo "e2e: unknown target '$target' (wordpress|joomla|joomla54)" >&2; exit 2 ;;
     esac
     install_plugin "$target"

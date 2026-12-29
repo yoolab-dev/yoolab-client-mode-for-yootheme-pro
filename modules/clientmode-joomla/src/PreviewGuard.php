@@ -6,6 +6,8 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Typed;
+use ClientMode\Guard;
 use ClientMode\LayoutGuard;
 use ClientMode\LayoutMerger;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
@@ -31,6 +33,19 @@ final class PreviewGuard
         if (!$app->isClient('site')) {
             return;
         }
+        try {
+            self::keepClientPage();
+        } catch (\Throwable $e) {
+            // Runs for every visitor, so the page must appear. Nobody knows whose preview this is: it shows what is stored.
+            Guard::log('preview session', $e);
+            $app->getInput()->post->set('customizer', '');
+            $app->getSession()->set('yootheme_session', null);
+        }
+    }
+
+    private static function keepClientPage(): void
+    {
+        $app = Factory::getApplication();
         $input = $app->getInput();
         $session = app(CustomizerSession::class);
         $userId = $session->verify($input->post->get('customizer_session') ?? '')
@@ -75,21 +90,21 @@ final class PreviewGuard
 
         $article = $event->getContext() === 'com_content.article' && ArticleHelper::isArticleView() ? $event->getItem() : null;
         if ($article === null || !is_array($page) || empty($page['content'])
-            || !JoomlaAudience::mayEdit(JoomlaAudience::$previewer, (int) $article->id, (int) $article->created_by)) {
+            || !JoomlaAudience::mayEdit(JoomlaAudience::$previewer, Typed::int($article->id), Typed::int($article->created_by))) {
             return;
         }
         $layout = LayoutGuard::rebuild(
             app(Builder::class),
-            ArticleHelper::matchContent((string) $article->fulltext),
+            ArticleHelper::matchContent(Typed::string($article->fulltext)),
             // Objects again: the merger tells {} from [].
             json_decode((string) json_encode($page['content'])),
             Sanitizer::sanitize(...),
             'preview',
-            (int) $article->id,
+            Typed::int($article->id),
             (int) JoomlaAudience::$previewer->id,
         );
         if ($layout !== null) {
-            $config->set('req.customizer.page', ['id' => (int) $article->id, 'content' => $layout]);
+            $config->set('req.customizer.page', ['id' => Typed::int($article->id), 'content' => $layout]);
         }
     }
 
@@ -98,7 +113,7 @@ final class PreviewGuard
     {
         $config = app(Config::class);
         $content = JoomlaAudience::$previewer === null ? null : $config->get('customizer.page.content');
-        if ($content instanceof \stdClass && !isset($content->props->{LayoutMerger::OPEN})) {
+        if ($content instanceof \stdClass && !isset(Typed::map($content->props ?? null)[LayoutMerger::OPEN])) {
             $config->set('customizer.page.content', LayoutMerger::annotate($content));
         }
     }

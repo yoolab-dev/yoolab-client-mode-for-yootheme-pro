@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
 use ClientMode\LayoutGuard;
 use ClientMode\LayoutMerger;
 use YOOtheme\Builder;
@@ -51,7 +52,7 @@ final class PreviewGuard
         }
 
         $post = is_singular() ? get_queried_object() : null;
-        $page = $config->get('req.customizer.page');
+        $page = Typed::map($config->get('req.customizer.page'));
         $config->set('req.customizer', []);
         if ($post instanceof \WP_Post && current_user_can('edit_post', $post->ID) && !empty($page['content'])) {
             $layout = LayoutGuard::rebuild(
@@ -79,8 +80,8 @@ final class PreviewGuard
         if (!$config->get('app.isCustomizer') || !WordpressAudience::current()) {
             return $template;
         }
-        $page = $config->get('customizer.page');
-        if (is_array($page) && !current_user_can('edit_post', (int) $page['id'])) {
+        $page = Typed::map($config->get('customizer.page'));
+        if ($page !== [] && !current_user_can('edit_post', Typed::int($page['id'] ?? 0))) {
             $config->del('customizer.page');
         } elseif (($page['content'] ?? null) instanceof \stdClass) {
             $config->set('customizer.page.content', LayoutMerger::annotate($page['content']));

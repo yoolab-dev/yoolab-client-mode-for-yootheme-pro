@@ -50,7 +50,7 @@ final class LayoutGuard
     /** After YOOtheme's controller: it may still answer with a newer version of the page instead of saving. */
     public static function logSave(string $answer): void
     {
-        if (self::$save !== null && isset(json_decode($answer, true)['id'])) {
+        if (self::$save !== null && isset(Typed::map(json_decode($answer, true))['id'])) {
             Log::write('INFO', 'client_save', self::$save);
         }
         self::$save = null;

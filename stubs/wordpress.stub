@@ -69,6 +69,20 @@ function wp_kses_post(string $data): string {}
 /** @param list<string>|null $protocols */
 function esc_url_raw(string $url, ?array $protocols = null): string {}
 function esc_url(string $url): string {}
+function plugin_basename(string $file): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_safe_remote_get(string $url, array $args = []): array|WP_Error {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_response_code(array|WP_Error $response): int|string {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_body(array|WP_Error $response): string {}
+function download_url(string $url, int $timeout = 300, bool $signature_verification = false): string|WP_Error {}
+function wp_delete_file(string $file): bool {}
+function get_site_transient(string $transient): mixed {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
 function esc_attr(string $text): string {}
 function sanitize_file_name(string $filename): string {}
 function esc_html(string $text): string {}

@@ -6,6 +6,8 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
+use ClientMode\Guard;
 use YOOtheme\Builder\Wordpress\PostHelper;
 use YOOtheme\Url;
 
@@ -21,7 +23,7 @@ final class Entry
     {
         return $id > 0
             && current_user_can('edit_post', $id)
-            && PostHelper::matchContent((string) get_post_field('post_content', $id, 'raw')) !== null;
+            && PostHelper::matchContent(Typed::string(get_post_field('post_content', $id, 'raw'))) !== null;
     }
 
     /**
@@ -33,11 +35,13 @@ final class Entry
      */
     public static function rowAction(array $actions, $post): array
     {
-        if (WordpressAudience::current() && self::editable($post->ID)) {
-            $actions['yoolab-client-mode'] = sprintf('<a href="%s">%s</a>', esc_url(self::link($post->ID)), esc_html(self::label()));
-        }
+        return Guard::run('row action', static function () use ($actions, $post): array {
+            if (WordpressAudience::current() && self::editable($post->ID)) {
+                $actions['yoolab-client-mode'] = sprintf('<a href="%s">%s</a>', esc_url(self::link($post->ID)), esc_html(self::label()));
+            }
 
-        return $actions;
+            return $actions;
+        }, $actions);
     }
 
     /**
@@ -47,14 +51,21 @@ final class Entry
      */
     public static function adminBar($bar): void
     {
-        $id = !is_admin() && is_singular() ? (int) get_queried_object_id() : 0;
-        if ($id > 0 && WordpressAudience::current() && self::editable($id)) {
-            $bar->add_node(['id' => 'yoolab-client-mode', 'title' => esc_html(self::label()), 'href' => self::link($id)]);
-        }
+        Guard::run('admin bar', static function () use ($bar): void {
+            $id = !is_admin() && is_singular() ? (int) get_queried_object_id() : 0;
+            if ($id > 0 && WordpressAudience::current() && self::editable($id)) {
+                $bar->add_node(['id' => 'yoolab-client-mode', 'title' => esc_html(self::label()), 'href' => self::link($id)]);
+            }
+        });
     }
 
     /** `admin_menu`: the list of pages this client can edit. */
     public static function menu(): void
+    {
+        Guard::run('menu', self::addMenu(...));
+    }
+
+    private static function addMenu(): void
     {
         // Without `edit_posts` WordPress refuses the customizer: no way in that ends at an error page.
         if (!WordpressAudience::current() || !current_user_can('edit_posts')) {
@@ -74,6 +85,11 @@ final class Entry
      * `edit_theme_options`. For a client it becomes the way into the builder.
      */
     public static function editorBox(): void
+    {
+        Guard::run('editor box', self::printBox(...));
+    }
+
+    private static function printBox(): void
     {
         $id = (int) get_the_ID();
         if (get_current_screen()?->base !== 'post' || !WordpressAudience::current() || !self::editable($id)) {

@@ -138,9 +138,7 @@ final class LayoutMerger
     /** @return array<string, mixed> */
     private static function props(\stdClass $node): array
     {
-        $props = $node->props ?? [];
-
-        return is_object($props) ? get_object_vars($props) : (is_array($props) ? $props : []);
+        return Typed::map($node->props ?? null);
     }
 
     /** @return list<\stdClass> */
@@ -162,8 +160,6 @@ final class LayoutMerger
     /** @return array<string, mixed> props filled by dynamic content: edited where the content lives */
     private static function boundProps(\stdClass $node): array
     {
-        $bound = $node->source->props ?? null;
-
-        return is_object($bound) ? get_object_vars($bound) : (is_array($bound) ? $bound : []);
+        return Typed::map(Typed::map($node->source ?? null)['props'] ?? null);
     }
 }
