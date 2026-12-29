@@ -12,12 +12,21 @@ final class Content
     /** Raw-code elements: never editable by a client, marked or not. */
     private const array CODE_TYPES = ['html', 'code'];
 
-    private const array TEXT_FIELDS = ['title', 'meta', 'content', 'link_text', 'label', 'author', 'footer'];
+    private const array TEXT_FIELDS = [
+        'title', 'meta', 'content', 'link_text', 'label', 'author', 'footer', 'filter_all_label',
+        'table_head_title', 'table_head_meta', 'table_head_content', 'table_head_image', 'table_head_link',
+        'label_days', 'label_hours', 'label_minutes', 'label_seconds',
+    ];
 
     /** Texts the templates print inside an HTML attribute, some of them without encoding quotes. */
-    public const array ATTRIBUTE_FIELDS = ['link_aria_label', 'image_alt', 'background_image_alt'];
+    public const array ATTRIBUTE_FIELDS = [
+        'link_aria_label', 'link_title', 'image_alt', 'background_image_alt', 'video_title',
+        'label_email', 'label_button', 'label_first_name', 'label_last_name',
+    ];
 
-    private const array IMAGE_FIELDS = ['image', 'hover_image', 'thumbnail', 'background_image'];
+    private const array IMAGE_FIELDS = ['image', 'hover_image', 'thumbnail', 'background_image', 'poster'];
+
+    private const array VIDEO_FIELDS = ['video', 'hover_video'];
 
     /** @param array<string, mixed> $field */
     public static function kind(string $type, string $name, array $field): ?string
@@ -29,6 +38,9 @@ final class Content
         return match ($field['type'] ?? 'text') {
             'editor' => in_array($name, ['content', 'dialog'], true) ? 'html' : null,
             'image' => in_array($name, self::IMAGE_FIELDS, true) ? 'image' : null,
+            'video' => in_array($name, self::VIDEO_FIELDS, true) ? 'video' : null,
+            'datetime' => $name === 'date' ? 'date' : null,
+            'location' => $name === 'location' ? 'location' : null,
             'link' => $name === 'link' ? 'link' : null,
             'text' => match (true) {
                 $name === 'link' => 'link',
@@ -54,7 +66,7 @@ final class Content
             }
         }
 
-        // A screen reader label alone (Video) is nothing a client would look for: the element stays with the agency.
+        // A screen reader label alone (Social) is nothing a client would look for: the element stays with the agency.
         return array_keys($kinds) === ['link_aria_label'] ? [] : $kinds;
     }
 

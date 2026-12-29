@@ -55,7 +55,8 @@ function released(node, builder) {
     return Boolean(carrier(nodes, MARK)) && !carrier(nodes, LOCK);
 }
 
-// Released, and with something to edit: a content field not filled by dynamic content, or an item (grid, list…) that has one.
+// Released, and with something to edit: a content field not filled by dynamic content, or something inside that has one (an
+// item of a grid, an element of a sublayout, through its rows and columns).
 function editable(node, builder) {
     const type = node && builder?.type?.(node);
     if (!type) {
@@ -63,7 +64,7 @@ function editable(node, builder) {
     }
     const bound = (name) => (client ? node.props?.[BOUND + name] : node.source?.props?.[name]);
     return ((type.yoolab_client_fields ?? []).some((name) => !bound(name)) && released(node, builder))
-        || (type.yoolab_client_items === true && (node.children ?? []).some((child) => editable(child, builder)));
+        || ((type.yoolab_client_items === true || !type.element) && (node.children ?? []).some((child) => editable(child, builder)));
 }
 
 // Sections, rows and columns get the icon only where the agency set it; what is inside shows its own.

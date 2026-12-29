@@ -243,6 +243,53 @@ for link in ("sample-page/", "/sample-page/", "menu.pdf", "#contact", "tel:+5511
     check(f"link stays as typed: {link}", status == 200 and now == link, (status, now))
 PID = reset()
 
+print("\n# Videos, table headings, dates, places and sublayouts")
+YOUTUBE = "https://youtu.be/dQw4w9WgXcQ"
+SHOWN = ("youtube.com/embed/dQw4w9WgXcQ", "New head", "New days", "2031-02-28T", "New inner")
+
+
+def more(page):
+    video, table, countdown, newsletter, places, sublayout, _ = column(page, 2)
+    return video, table, countdown, newsletter, places["children"][0], sublayout["children"][0]["children"][0]["children"]
+
+
+client.save(load(client))
+base = tree(stored())
+p = load(client)
+video, table, countdown, newsletter, place, inner = more(p)
+new = [(video, {"video": YOUTUBE, "video_title": 'A "good" video', "poster": picture}), (table, {"table_head_title": "New head"}),
+       (countdown, {"date": "2031-02-28T09:30:00.000Z", "label_days": "New days"}), (newsletter, {"label_email": "New address", "label_button": "New button"}),
+       (place, {"location": "48.2082,16.3738", "title": "New place"}), (inner[0], {"content": "New inner"})]
+for element, props in new:
+    element["props"].update(props)
+inner[1]["props"]["content"] = "<p>HACKED inner</p>"
+status, body = client.save(p)
+raw = stored()
+_, public = client.request(PAGE)
+video, table, countdown, newsletter, place, inner = more({"content": tree(raw)})
+for element, props in zip((video, table, countdown, newsletter, place, inner[0]), [props for _, props in new]):
+    now = {name: html_lib.unescape(str(element["props"].get(name))) for name in props}
+    check(f"saved: {element['type']}", status == 200 and now == props, (status, body, now))
+check("...and shown", all(text in public for text in SHOWN), [text for text in SHOWN if text not in public])
+frames = "".join(re.findall(r"<iframe[^>]*>", public))
+check("quotes stay inside their attribute", 'title="A &quot;good&quot; video"' in frames and not Handlers(frames).found, frames)
+check("a lock inside a sublayout holds", "HACKED" not in raw and "Kept inner" in raw)
+content = {name for _, props in new for name in props}
+check("nothing else changed", strip(tree(raw), content) == strip(base, content))
+before = stored()
+for index, prop, bad, word in ((0, "video", "https://evil.test/x.mp4", "YouTube or Vimeo"), (0, "video", f'{YOUTUBE}"onload="alert(1)', "YouTube or Vimeo"),
+                               (0, "poster", "https://evil.test/x.png", "media library"), (2, "date", "2031-01-01; reload: true", "not a date"),
+                               (4, "location", '1,2"><script>', "not found on the map")):
+    p = load(client); more(p)[index]["props"][prop] = bad
+    status, body = client.save(p)
+    check(f"refused {prop} {bad}: 422 with a reason, the old value stays", status == 422 and word in body and stored() == before, (status, body))
+p = load(client); more(p)[3]["props"]["provider"] = {"name": "mailchimp", "after_submit": "redirect", "redirect": "https://evil.test"}
+status, _ = client.save(p)
+check("where a newsletter form sends people stays with the agency", status == 200 and "evil.test" not in stored(), status)
+p = load(client); more(p)[5].append({"type": "html", "props": {"content": "HACKED"}})
+status, body = client.save(p)
+check("a sublayout keeps its structure", status == 422 and "HACKED" not in stored(), (status, body))
+
 print("\n# Hostile values in the saved HTML, the lightbox and links")
 PID = reset()
 layout = json.dumps({"type": "layout", "children": [{"type": "section", "children": [{"type": "row", "children": [{"type": "column", "children": [

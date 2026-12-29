@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use ClientMode\Link;
 use ClientMode\Markup;
+use ClientMode\Value;
 use WP_HTML_Tag_Processor;
 
 final class Sanitizer
@@ -16,7 +17,10 @@ final class Sanitizer
     {
         return match ($kind) {
             'html' => self::html($value),
-            'image' => self::image($value),
+            'image' => self::file($value, 'jpe?g|png|gif|webp|avif|svg'),
+            'video' => Value::embed($value) ?: self::file($value, 'mp4|m4v|ogv|webm'),
+            'date' => Value::date($value),
+            'location' => Value::location($value),
             'link' => Link::clean($value),
             'attribute' => Markup::attribute(self::plain($value)),
             default => Markup::title($value, self::plain(...)),
@@ -52,7 +56,7 @@ final class Sanitizer
      * Only files of this site's uploads folder, as the media library returns them. The address is printed as it is, in
      * front of the layout comment: with `<` and braces it could bring a layout of its own.
      */
-    private static function image(string $value): string
+    private static function file(string $value, string $extensions): string
     {
         if ($value === '') {
             return '';
@@ -63,7 +67,7 @@ final class Sanitizer
         return str_starts_with($path, "{$uploads}/")
             && !str_contains($path, '..')
             && preg_match('/["\'<>\\\\{}\x00-\x1F\x7F]/', $path) !== 1
-            && preg_match('/\.(jpe?g|png|gif|webp|avif|svg)$/iD', $path) === 1
+            && preg_match("/\.({$extensions})$/iD", $path) === 1
                 ? $value
                 : '';
     }

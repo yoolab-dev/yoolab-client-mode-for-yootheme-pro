@@ -47,8 +47,8 @@ async page => {
   await box.check(); await wait(1200);
   await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
   const icons = await page.locator('.yo-builder .yoolab-client-icon:not(.yoolab-client-icon-locked)').count();
-  // Two marked elements and the one just marked, the released section, and the two elements that inherit from it.
-  check('the pencil shows what is released, at once', icons === 6 && await page.locator('[data-id="page#0-0-0-1"] .yoolab-client-icon').count() === 1, icons);
+  // Two marked elements and the one just marked; a released section with two elements that inherit from it, one with six.
+  check('the pencil shows what is released, at once', icons === 13 && await page.locator('[data-id="page#0-0-0-1"] .yoolab-client-icon').count() === 1, icons);
   check('no dimming for the agency', await page.locator('.yo-builder-element-status-yoolab-locked').count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-tree.png' });
   await page.locator('[data-id="page#1-0-0-0"] > a[aria-label=Edit]').click({ force: true }); await wait(1200);

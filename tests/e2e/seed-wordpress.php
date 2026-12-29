@@ -67,6 +67,31 @@ $layout = $el('layout', [], [
             ]),
         ]),
     ]),
+    // Content with a form of its own: videos, dates, places, and a layout inside an element.
+    $el('section', ['style' => 'default', 'yoolab_client' => true], [
+        $el('row', [], [
+            $el('column', [], [
+                $el('video', ['video' => 'wp-content/uploads/old.mp4', 'video_controls' => true]),
+                $el('table', ['show_title' => true, 'show_content' => true, 'table_head_title' => 'Old head'], [
+                    $el('table_item', ['title' => 'Cell', 'content' => '<p>Value</p>']),
+                ]),
+                $el('countdown', ['date' => '2030-01-31T10:00:00.000Z', 'show_label' => true, 'label_days' => 'Old days']),
+                $el('newsletter', ['label_email' => 'Old address', 'label_button' => 'Old button', 'button_mode' => 'button', 'provider' => ['name' => 'mailchimp', 'after_submit' => 'message', 'message' => 'Old thanks']]),
+                $el('map', ['show_title' => true], [
+                    $el('map_item', ['location' => '53.5502, 9.992', 'title' => 'Old place']),
+                ]),
+                $el('fragment', [], [
+                    $el('row', [], [
+                        $el('column', [], [
+                            $el('headline', ['content' => 'Old inner', 'title_element' => 'h3']),
+                            $el('text', ['content' => '<p>Kept inner</p>', 'yoolab_client_lock' => true]),
+                        ]),
+                    ]),
+                ]),
+                $el('fragment'),
+            ]),
+        ]),
+    ]),
 ]);
 $layout['version'] = '5.0.60';
 

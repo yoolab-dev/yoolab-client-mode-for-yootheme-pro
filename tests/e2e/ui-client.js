@@ -221,6 +221,41 @@ async page => {
   check('grid item saved', saves.length === 2 && saves[1] === 200, saves);
   await back(); await back();
 
+  // Videos, dates and places, and the layout inside a Sublayout.
+  check('these elements have the pencil', await signs(['2-0-0-0', '2-0-0-1', '2-0-0-2', '2-0-0-3', '2-0-0-4', '2-0-0-5']) === '10,10,10,10,10,10', await signs(['2-0-0-0', '2-0-0-1', '2-0-0-2', '2-0-0-3', '2-0-0-4', '2-0-0-5']));
+  for (const [id, name, words] of [['2-0-0-0', 'video', /VIDEO[\s\S]*POSTER IMAGE/i], ['2-0-0-1', 'table', /TITLE[\s\S]*LINK/i], ['2-0-0-2', 'countdown', /DATE[\s\S]*LABELS[\s\S]*HOURS/i], ['2-0-0-3', 'newsletter', /EMAIL[\s\S]*BUTTON/i]]) {
+    await edit(id);
+    check(`the ${name} can be edited`, words.test(await panel()) && !/managed by your agency/.test(await panel()), await panel());
+    await page.screenshot({ path: `SHOTS/more-${name}.png` });
+    if (name === 'countdown') {
+      await page.locator('.yo-sidebar-section input[type=datetime-local]:visible').fill('2031-02-28T09:30'); await wait(1200);
+      await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+      check('a date picked in the browser is saved', saves.length === 3 && saves[2] === 200, saves);
+    }
+    await back();
+  }
+  await edit('2-0-0-4');
+  await page.getByText('Old place', { exact: true }).last().click(); await wait(2500);
+  check('the place on a map can be edited', /LOCATION/i.test(await panel()), await panel());
+  await page.screenshot({ path: 'SHOTS/more-map.png' });
+  await back(); await back();
+  await edit('2-0-0-5'); await wait(500);
+  const inside = page.locator('.yo-sidebar-section:visible .yo-builder');
+  check('a sublayout shows its elements', await inside.locator('.yo-builder-element').locator('visible=true').count() === 2 && !/managed by your agency/.test(await panel()), await panel());
+  check('with a pencil and a lock', await inside.locator('.yoolab-client-icon:not(.yoolab-client-icon-locked)').locator('visible=true').count() === 1 && await inside.locator('.yoolab-client-icon-locked').locator('visible=true').count() === 1);
+  const inButtons = (await page.locator('.yo-sidebar-section:visible button, .yo-sidebar-section:visible .yo-builder a').evaluateAll(els => els.filter(e => e.offsetParent).map(e => (e.title || e.ariaLabel || e.innerText).trim()))).sort().join();
+  check('and nothing to add, copy or delete', !/add|copy|delete|save|library|new/i.test(inButtons), inButtons);
+  await page.screenshot({ path: 'SHOTS/more-sublayout.png' });
+  await inside.locator('.yo-builder-element a[aria-label=Edit]').first().click({ force: true }); await wait(1200);
+  check('its elements open', /CONTENT/i.test(await panel()) && /^headline$/i.test(await heading()), [await heading(), await panel()]);
+  await page.screenshot({ path: 'SHOTS/more-sublayout-element.png' });
+  await back(); await back();
+  await edit('2-0-0-6');
+  const made = await page.locator('.yo-sidebar-section:visible button').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.innerText.trim()).filter(Boolean));
+  check('nothing to create in an empty sublayout', !/library|new/i.test(made.join()) && /There is nothing you can edit here/.test(await panel()), [made, await panel()]);
+  await page.screenshot({ path: 'SHOTS/more-sublayout-empty.png' });
+  await back();
+
   // A refused value: YOOtheme's editor says nothing, so the plugin must.
   const save = async () => { await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500); };
   const link = page.locator('.yo-sidebar-section input[placeholder="http://"]').locator('visible=true').first();

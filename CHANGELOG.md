@@ -2,12 +2,21 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-28
+
+Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.
 
 ### Added
 
 - "Keep locked": release a whole section, row, column or grid and leave single elements or items in it out. The agency sees a lock
   on them in the builder. It wins over every "Client can edit" on the element and inside it.
+- More content for clients: videos (a file of the site, YouTube or Vimeo) with poster image and title, table headings, the date and
+  labels of a countdown, the texts of a newsletter form, places on a map, link titles, and the elements inside a Sublayout.
+
+### Changed
+
+- **After the update**, clients can also edit this content in everything that is already released. Tick "Keep locked" where you do
+  not want that.
 
 ## [0.1.2] - 2026-12-28
 

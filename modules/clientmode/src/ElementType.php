@@ -27,10 +27,16 @@ final class ElementType
         $type[self::FIELDS] = array_keys(Content::fields($type));
         $type[self::ITEMS] = array_filter(
             $type['fields'] ?? [],
-            static fn(mixed $field): bool => is_array($field) && ($field['type'] ?? '') === 'content-items',
+            self::holdsElements(...),
         ) !== [];
 
         return $client ? self::clientType($type) : self::agencyType($type);
+    }
+
+    /** The items of a grid, gallery…, or the layout inside a Sublayout: each has its own panel and its own release. */
+    private static function holdsElements(mixed $field): bool
+    {
+        return is_array($field) && in_array($field['type'] ?? '', ['content-items', 'builder-fragment'], true);
     }
 
     /**
@@ -41,7 +47,7 @@ final class ElementType
     {
         $type['fields'][LayoutMerger::MARK] = [
             'label' => 'Client Mode',
-            'description' => 'Clients can change the texts, images and links of this element and everything inside it.',
+            'description' => 'Clients can change the texts, images, videos and links of this element and everything inside it.',
             'type' => 'checkbox',
             'text' => 'Client can edit',
         ];
@@ -79,12 +85,17 @@ final class ElementType
             if (!is_array($field)) {
                 continue;
             }
-            $items = ($field['type'] ?? '') === 'content-items';
+            $items = self::holdsElements($field);
             if (!$items && Content::kind((string) ($type['name'] ?? ''), (string) $name, $field) === null) {
                 continue;
             }
             // No "Dynamic" button: bound values are edited where the content lives.
             unset($field['source'], $field['buttons']);
+            // Some texts have only a placeholder ("Hours"), which is gone once they are filled in.
+            $label = $field['label'] ?? $field['attrs']['placeholder'] ?? null;
+            if (!$items && is_string($label)) {
+                $field['label'] = $label;
+            }
             if (!$items) {
                 $show = isset($field['show']) ? " && ({$field['show']})" : '';
                 $field['show'] = LayoutMerger::OPEN . ' && !' . LayoutMerger::BOUND . $name . $show;

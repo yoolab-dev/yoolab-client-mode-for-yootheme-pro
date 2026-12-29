@@ -25,6 +25,14 @@ it('refuses an image address that is anything else', function (string $image) {
     'elsewhere' => ['https://evil.test/x.jpg'],
 ]);
 
+it('takes a video of the uploads folder, YouTube or Vimeo', function () {
+    expect(Sanitizer::sanitize('video', 'wp-content/uploads/a.mp4'))->toBe('wp-content/uploads/a.mp4')
+        ->and(Sanitizer::sanitize('video', 'https://youtu.be/dQw4w9WgXcQ'))->toBe('https://youtu.be/dQw4w9WgXcQ')
+        ->and(Sanitizer::sanitize('video', 'wp-content/uploads/a.jpg'))->toBe('')
+        ->and(Sanitizer::sanitize('image', 'wp-content/uploads/a.mp4'))->toBe('')
+        ->and(Sanitizer::sanitize('video', 'https://evil.test/a.mp4'))->toBe('');
+});
+
 it('cleans encoded markup in texts and HTML', function (string $kind) {
     $clean = Sanitizer::sanitize($kind, '&lt;img src=x onerror=alert(1)&gt;');
 

@@ -54,17 +54,17 @@ A client's save goes live at once. There is no approval step.
 
 | Can | Cannot |
 |---|---|
-| Change texts, images and links of released elements, grid items included | Add, remove, copy or move anything |
+| Change texts, images, videos and links of released elements, grid items included | Add, remove, copy or move anything |
 | See the change in the preview before saving | Change styles, settings, CSS, attributes or dynamic content |
 | Edit the pages they may already edit in the CMS | Open templates, header, footer, menus, the library or the theme settings |
 | | Edit HTML and Code elements, even when released |
 
-Text is cleaned on save: no scripts, and no `uk-*` attributes. Titles are plain text, line breaks (`<br>`) included. Images must come from the site's own media folder. Links may
-be pages of the site, web addresses, `mailto:`, `tel:`, `sms:` and `whatsapp:`. An image or link that is not allowed is
+Text is cleaned on save: no scripts, and no `uk-*` attributes. Titles are plain text, line breaks (`<br>`) included. Images must come from the site's own media folder, videos from there, YouTube or Vimeo. Links may
+be pages of the site, web addresses, `mailto:`, `tel:`, `sms:` and `whatsapp:`. A value that is not allowed is
 refused with a message, and the page keeps the old one.
 
-**Stays with you, even when released:** the Video, Countdown, Newsletter, Search, Menu, Breadcrumbs, module, HTML and
-Code elements, video files and posters, table column headings, map addresses, icons, and fields filled by dynamic content.
+**Stays with you, even when released:** the Search, Menu, Breadcrumbs, module, HTML and Code elements, icons, filter tags, what a
+newsletter form does after sending, and fields filled by dynamic content.
 
 ### Good to know
 
