@@ -42,6 +42,13 @@ it('refuses a link whose scheme is hidden', function (string $link) {
     'encoded tab, no semicolon' => ['java&#9script:alert(1)'],
 ]);
 
+it('takes a video of the images folder, YouTube or Vimeo', function () {
+    expect(Sanitizer::sanitize('video', 'images/a.webm'))->toBe('images/a.webm')
+        ->and(Sanitizer::sanitize('video', 'https://vimeo.com/76979871'))->toBe('https://vimeo.com/76979871')
+        ->and(Sanitizer::sanitize('video', 'images/a.jpg'))->toBe('')
+        ->and(Sanitizer::sanitize('video', 'media/a.mp4'))->toBe('');
+});
+
 it('refuses an image address with markup', function () {
     expect(Sanitizer::sanitize('image', 'images/x<!-- {"a":1} -->.jpg'))->toBe('')
         ->and(Sanitizer::sanitize('image', 'images/x.jpg#joomlaImage://local-images/x.jpg?width=1&height=2'))->toBe('images/x.jpg#joomlaImage://local-images/x.jpg?width=1&height=2');

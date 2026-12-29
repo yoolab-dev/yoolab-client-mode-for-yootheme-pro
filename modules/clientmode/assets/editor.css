@@ -71,6 +71,9 @@
 /* A page without a layout: "Library", "New Layout" and "Open Templates" */
 .yoolab-client .yo-sidebar-section:has(.yo-sidebar-heading-builder) .uk-grid:has(> div > .yo-sidebar-heading) button.uk-button-default,
 .yoolab-client .yo-sidebar-heading-builder ~ button.uk-button-default,
+/* The same in an empty Sublayout */
+.yoolab-client .uk-grid:has(> div > .yo-sidebar-heading) button.uk-button-small,
+.yoolab-client .uk-grid:has(> div > .yo-sidebar-heading) ~ button.uk-button-default,
 /* "Library" next to the Builder heading, "New Page" under the page list */
 .yoolab-client .yo-sidebar-section:has(.yo-builder) .uk-grid:has(> div > .yo-sidebar-heading) button.uk-button-default,
 .yoolab-client .yo-sidebar-content .yo-sidebar-marginless ~ .uk-button.uk-width-1-1 {

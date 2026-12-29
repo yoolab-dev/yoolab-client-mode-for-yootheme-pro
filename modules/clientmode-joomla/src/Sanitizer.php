@@ -8,6 +8,7 @@ defined('_JEXEC') or exit;
 
 use ClientMode\Link;
 use ClientMode\Markup;
+use ClientMode\Value;
 use Joomla\Filter\InputFilter;
 
 final class Sanitizer
@@ -28,7 +29,10 @@ final class Sanitizer
     {
         return match ($kind) {
             'html' => Markup::html((string) self::filter()->clean(Markup::prepare($value), 'html')),
-            'image' => self::image($value),
+            'image' => self::file($value, 'jpe?g|png|gif|webp|avif|svg'),
+            'video' => Value::embed($value) ?: self::file($value, 'mp4|m4v|ogv|webm'),
+            'date' => Value::date($value),
+            'location' => Value::location($value),
             'link' => Link::clean($value),
             'attribute' => Markup::attribute(self::plain($value)),
             default => Markup::title($value, self::plain(...)),
@@ -51,12 +55,12 @@ final class Sanitizer
     }
 
     /** `images/photo.jpg`, with or without the media field's `#joomlaImage://…` suffix. */
-    private static function image(string $value): string
+    private static function file(string $value, string $extensions): string
     {
         $path = explode('#', $value, 2)[0];
 
         return $value === '' || (
-            preg_match('#^/?images/[^"\'<>\\\\]+\.(jpe?g|png|gif|webp|avif|svg)$#iD', $path) === 1
+            preg_match('#^/?images/[^"\'<>\\\\]+\.(' . $extensions . ')$#iD', $path) === 1
             && !str_contains($path, '..')
             && preg_match('/["\'<>\\\\\x00-\x1F\x7F]/', $value) !== 1
         ) ? $value : '';

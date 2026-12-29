@@ -13,6 +13,19 @@ it('knows what is content', function (string $type, string $name, array $field, 
     ['image', 'image', ['type' => 'image'], 'image'],
     ['image', 'image_alt', [], 'attribute'],
     ['image', 'title', [], 'text'],
+    ['video', 'video', ['type' => 'video'], 'video'],
+    ['grid_item', 'hover_video', ['type' => 'video'], 'video'],
+    ['video', 'video_title', [], 'attribute'],
+    ['video', 'poster', ['type' => 'image'], 'image'],
+    ['video', 'play_icon', ['type' => 'image'], null],
+    ['table', 'table_head_title', [], 'text'],
+    ['countdown', 'date', ['type' => 'datetime'], 'date'],
+    ['countdown', 'label_days', [], 'text'],
+    ['newsletter', 'label_email', [], 'attribute'],
+    ['newsletter', 'provider.redirect', ['type' => 'link'], null],
+    ['newsletter', 'provider.message', ['type' => 'textarea'], null],
+    ['map_item', 'location', ['type' => 'location'], 'location'],
+    ['grid_item', 'icon', ['type' => 'icon'], null],
     ['headline', 'id', [], null],
     ['headline', 'class', [], null],
     ['headline', 'attributes', ['type' => 'textarea'], null],
@@ -64,12 +77,27 @@ it('gives a client the content fields only, without dynamic content', function (
 });
 
 it('tells the builder list what can be edited', function () use ($type) {
-    $video = ['name' => 'video', 'fields' => ['video' => ['type' => 'video'], 'video_title' => [], 'link_aria_label' => []]] + $type();
+    $social = ['name' => 'social', 'fields' => ['link_aria_label' => []]] + $type();
+    $sublayout = ['name' => 'fragment', 'fields' => ['content' => ['type' => 'builder-fragment']]] + $type();
     foreach ([true, false] as $client) {
         $out = ElementType::filter($type(), $client);
         expect($out[ElementType::FIELDS])->toBe(['content'])->and($out[ElementType::ITEMS])->toBeTrue()
-            ->and(ElementType::filter($video, $client)[ElementType::FIELDS])->toBe([]);
+            ->and(ElementType::filter($social, $client)[ElementType::FIELDS])->toBe([])
+            ->and(ElementType::filter($sublayout, $client)[ElementType::ITEMS])->toBeTrue();
     }
+});
+
+it('opens the layout inside a Sublayout to a client', function () use ($type) {
+    $out = ElementType::filter(['name' => 'fragment', 'fields' => ['content' => ['type' => 'builder-fragment'], 'margin_top' => ['type' => 'select']]] + $type(), true);
+    expect(array_keys($out['fields']))->toBe(['content', '_yoolab_client_locked'])
+        ->and($out['fields']['content'])->toBe(['type' => 'builder-fragment']);
+});
+
+it('gives a field without a label its placeholder as one', function () use ($type) {
+    $fields = ['label_days' => ['label' => 'Labels', 'attrs' => ['placeholder' => 'Days']], 'label_hours' => ['attrs' => ['placeholder' => 'Hours']]];
+    $out = ElementType::filter(['name' => 'countdown', 'fields' => $fields] + $type(), true)['fields'];
+    expect($out['label_days']['label'])->toBe('Labels')->and($out['label_hours']['label'])->toBe('Hours')
+        ->and($out['_yoolab_client_bound_label_hours']['label'])->toBe('Hours');
 });
 
 it('leaves types without fields alone', function () {

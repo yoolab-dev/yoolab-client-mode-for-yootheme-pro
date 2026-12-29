@@ -13,6 +13,9 @@ final class ValueRefused extends \RuntimeException
 
         return new self(match ($kind) {
             'image' => "Not saved. Pictures must come from this site's media library. Pick or upload the file instead of entering this address: {$value}",
+            'video' => "Not saved. A video must come from this site's media library, YouTube or Vimeo: {$value}",
+            'date' => "Not saved. This is not a date: {$value}",
+            'location' => "Not saved. This address was not found on the map. Pick a place from the list or on the map: {$value}",
             'link' => "Not saved. This link cannot be used: {$value}",
             default => "Not saved. This text contains only code that is not allowed: {$value}",
         });
