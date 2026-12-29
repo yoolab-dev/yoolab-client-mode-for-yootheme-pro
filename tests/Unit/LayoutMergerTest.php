@@ -52,6 +52,35 @@ it('releases everything inside a released element, and nothing beside it', funct
         ->and($out->children[1]->children[0]->props->title)->toBe('2');
 });
 
+it('keeps a locked element and everything inside it out of a release', function (array $grid, array $item) {
+    $tree = static fn(string $value): stdClass => node('section', ['yoolab_client' => true], [
+        node('headline', ['content' => $value]),
+        node('grid', $grid, [node('grid_item', ['title' => $value] + $item)]),
+    ]);
+    $merger = merger();
+    $out = $merger->merge($tree('a'), $tree('b'));
+    expect($out->children[0]->props->content)->toBe('[html]b')
+        ->and($out->children[1]->children[0]->props->title)->toBe('a')
+        ->and($merger->refused)->toBe(['0-1-0.title']);
+
+    $seen = LayoutMerger::annotate($tree('a'));
+    expect($seen->children[0]->props->yoolab_client_open)->toBeTrue()
+        ->and($seen->children[1]->children[0]->props->yoolab_client_open)->toBeFalse();
+})->with([
+    'its own lock' => [[], ['yoolab_client_lock' => true]],
+    'lock and mark on the same element' => [[], ['yoolab_client_lock' => true, 'yoolab_client' => true]],
+    'the lock around it' => [['yoolab_client_lock' => true], []],
+    'a mark inside a lock' => [['yoolab_client_lock' => true], ['yoolab_client' => true]],
+]);
+
+it('ignores a lock the browser takes away or adds', function () {
+    $stored = node('headline', ['content' => 'a', 'yoolab_client' => true, 'yoolab_client_lock' => true]);
+    expect(merger()->merge($stored, node('headline', ['content' => 'b', 'yoolab_client' => true]))->props)
+        ->toEqual((object) ['content' => 'a', 'yoolab_client' => true, 'yoolab_client_lock' => true]);
+    $out = merger()->merge(node('headline', ['content' => 'a', 'yoolab_client' => true]), node('headline', ['content' => 'b', 'yoolab_client_lock' => true]));
+    expect((array) $out->props)->toBe(['content' => '[html]b', 'yoolab_client' => true]);
+});
+
 it('keeps values filled by dynamic content', function () {
     $stored = node('headline', ['content' => 'a', 'yoolab_client' => true], [], ['source' => ['props' => ['content' => ['name' => 'title']]]]);
     $merger = merger();

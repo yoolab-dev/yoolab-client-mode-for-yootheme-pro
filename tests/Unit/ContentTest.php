@@ -35,16 +35,23 @@ $type = fn(): array => [
     ]]],
 ];
 
-it('gives the agency one checkbox, first in the Advanced tab', function () use ($type) {
+it('gives the agency its checkboxes, first in the Advanced tab', function () use ($type) {
     $out = ElementType::filter($type(), false);
-    expect($out['fieldset']['default']['fields'][1]['fields'])->toBe(['yoolab_client', 'title_element'])
-        ->and($out['fields']['yoolab_client']['type'])->toBe('checkbox');
+    expect($out['fieldset']['default']['fields'][1]['fields'])->toBe(['yoolab_client', 'yoolab_client_lock', 'title_element'])
+        ->and($out['fields']['yoolab_client']['type'])->toBe('checkbox')
+        ->and($out['fields']['yoolab_client_lock']['type'])->toBe('checkbox');
 });
 
 it('gives the agency a tab of its own where there is no Advanced tab', function () use ($type) {
     $in = $type();
     unset($in['fieldset']['default']['fields'][1]);
     expect(ElementType::filter($in, false)['fieldset']['default']['fields'])->toHaveCount(2);
+});
+
+it('adds both checkboxes to a panel without tabs', function () use ($type) {
+    $in = $type();
+    $in['fieldset']['default'] = ['fields' => ['content']];
+    expect(ElementType::filter($in, false)['fieldset']['default']['fields'])->toBe(['content', 'yoolab_client', 'yoolab_client_lock']);
 });
 
 it('gives a client the content fields only, without dynamic content', function () use ($type) {

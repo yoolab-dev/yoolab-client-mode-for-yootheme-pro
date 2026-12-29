@@ -12,7 +12,7 @@ final class ElementType
     public const ITEMS = 'yoolab_client_items';
 
     /**
-     * `builder.type|filter`: the agency gets one checkbox per element; the client keeps the content fields only.
+     * `builder.type|filter`: the agency gets two checkboxes per element; the client keeps the content fields only.
      *
      * @param array<string, mixed> $type
      * @return array<string, mixed>
@@ -45,18 +45,25 @@ final class ElementType
             'type' => 'checkbox',
             'text' => 'Client can edit',
         ];
+        // editor.js shows it only inside something released.
+        $type['fields'][LayoutMerger::LOCK] = [
+            'description' => 'Clients cannot change this element or anything inside it, whatever else is ticked.',
+            'type' => 'checkbox',
+            'text' => 'Keep locked',
+        ];
+        $boxes = [LayoutMerger::MARK, LayoutMerger::LOCK];
         $tabs = &$type['fieldset']['default']['fields'];
         foreach ($tabs as &$tab) {
             if (is_array($tab) && ($tab['title'] ?? '') === 'Advanced' && is_array($tab['fields'] ?? null)) {
-                array_unshift($tab['fields'], LayoutMerger::MARK);
+                array_unshift($tab['fields'], ...$boxes);
 
                 return $type;
             }
         }
         unset($tab);
-        $tabs[] = ($type['fieldset']['default']['type'] ?? '') === 'tabs'
-            ? ['title' => 'Client', 'fields' => [LayoutMerger::MARK]]
-            : LayoutMerger::MARK;
+        array_push($tabs, ...(($type['fieldset']['default']['type'] ?? '') === 'tabs'
+            ? [['title' => 'Client', 'fields' => $boxes]]
+            : $boxes));
 
         return $type;
     }

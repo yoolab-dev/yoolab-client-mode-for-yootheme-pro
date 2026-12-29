@@ -7,7 +7,7 @@ namespace ClientMode\Listener;
 use ClientMode\Audience;
 use ClientMode\ElementType;
 
-/** `builder.type|filter`: the agency gets the checkbox, the client the content fields only. */
+/** `builder.type|filter`: the agency gets the checkboxes, the client the content fields only. */
 final class ElementTypes
 {
     public function __construct(private readonly Audience $audience) {}

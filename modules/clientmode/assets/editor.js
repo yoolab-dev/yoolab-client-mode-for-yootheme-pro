@@ -2,7 +2,8 @@
  * YOOtheme's builder list, Client Mode side. Comfort only: the server decides what is saved.
  *
  * - Everybody: a pencil on the elements a client can edit, through YOOtheme's own `statusIconsNode` event.
- * - The agency: "Client can edit" only where clients get to, and a word about an element released by what is around it.
+ * - The agency: "Client can edit" only where clients get to, a word about an element released or locked by what is around
+ *   it, and "Keep locked" (with a lock in the list) only inside something released.
  * - Clients (`.yoolab-client` on <html>, see editor.css): elements they cannot edit are grey with a lock, no drag and
  *   drop, and a refused save says why.
  *
@@ -10,39 +11,48 @@
  * changes the icons go away; nothing else does.
  */
 const MARK = 'yoolab_client';
+const LOCK = 'yoolab_client_lock';
 const OPEN = 'yoolab_client_open';
 const BOUND = 'yoolab_client_bound_';
 const client = window.yootheme?.customizer?.clientmode?.client === true;
+
+function sign(h, title, direction, modifier = '') {
+    const attrs = { role: 'img', 'aria-label': title };
+    // For a client a click on the sign opens the element (editor.css), whose panel says the same: no target of its own.
+    return h('span', {
+        staticClass: `yoolab-client-icon${modifier}`,
+        attrs: client ? attrs : { ...attrs, title, 'uk-tooltip': `delay: 500; pos: ${direction}` },
+    });
+}
 
 const ReleasedIcon = {
     name: 'YoolabClientIcon',
     props: { node: { type: Object, default: null }, tooltipDirection: { type: String, default: 'bottom' } },
     render(h) {
-        const title = client ? 'You can edit this' : 'Clients can edit this';
-        const attrs = { role: 'img', 'aria-label': title };
-        // For a client a click on the pencil opens the element (editor.css), so it is no target of its own.
-        return h('span', {
-            staticClass: 'yoolab-client-icon',
-            attrs: client ? attrs : { ...attrs, title, 'uk-tooltip': `delay: 500; pos: ${this.tooltipDirection}` },
-        });
+        return sign(h, client ? 'You can edit this' : 'Clients can edit this', this.tooltipDirection);
     },
 };
 
-// For clients only. Like the pencil: a click opens the element, whose panel says the same.
+// For clients: what is not released. For the agency: what it took out of a release.
 const LockedIcon = {
     name: 'YoolabClientLocked',
-    render: (h) => h('span', {
-        staticClass: 'yoolab-client-icon yoolab-client-icon-locked',
-        attrs: { role: 'img', 'aria-label': 'Managed by your agency' },
-    }),
+    props: ReleasedIcon.props,
+    render(h) {
+        const title = client ? 'Managed by your agency' : 'Kept locked for clients';
+        return sign(h, title, this.tooltipDirection, ' yoolab-client-icon-locked');
+    },
 };
+
+// For the agency. The node first, then its ancestors: both marks are inherited, and the lock wins (LayoutMerger::released()).
+const carrier = (nodes, mark) => nodes.find((n) => n.props?.[mark]);
+const lineage = (node, builder) => (typeof builder?.path === 'function' ? builder.path(node) : []);
 
 function released(node, builder) {
     if (client) {
         return node.props?.[OPEN] === true;
     }
-    // The node first, then its ancestors: the mark is inherited.
-    return typeof builder?.path === 'function' && builder.path(node).some((n) => n.props?.[MARK]);
+    const nodes = lineage(node, builder);
+    return Boolean(carrier(nodes, MARK)) && !carrier(nodes, LOCK);
 }
 
 // Released, and with something to edit: a content field not filled by dynamic content, or an item (grid, list…) that has one.
@@ -58,7 +68,7 @@ function editable(node, builder) {
 
 // Sections, rows and columns get the icon only where the agency set it; what is inside shows its own.
 function showsIcon(node, builder) {
-    return builder?.type?.(node)?.element ? editable(node, builder) : Boolean(node?.props?.[MARK]);
+    return builder?.type?.(node)?.element ? editable(node, builder) : Boolean(node?.props?.[MARK]) && released(node, builder);
 }
 
 // Clients work on pages only: not on templates, the footer, menu items or modules and widgets.
@@ -66,17 +76,33 @@ const onPage = (builder) => builder?.prefix === 'page#';
 
 function explainMark({ origin } = {}, fields) {
     const { builder, node } = origin ?? {};
-    const at = Array.isArray(fields) ? fields.findIndex((field) => field.name === MARK) : -1;
-    if (at < 0 || !node || !builder?.path) {
+    if (!Array.isArray(fields) || !node || !builder?.path) {
         return;
     }
+    const around = lineage(node, builder).slice(1);
+    const from = carrier(around, MARK);
+    const lockedBy = carrier(around, LOCK);
+    const name = (n) => builder.type(n)?.title ?? 'element';
+    const drop = (mark) => {
+        const at = fields.findIndex((field) => field.name === mark);
+        if (at >= 0) {
+            fields.splice(at, 1);
+        }
+    };
     if (!onPage(builder)) {
-        fields.splice(at, 1);
+        drop(MARK);
+        drop(LOCK);
         return;
     }
-    const parent = builder.path(node).slice(1).find((n) => n.props?.[MARK]);
-    if (parent) {
-        fields[at].description = `Already released: "Client can edit" is ticked on the ${builder.type(parent)?.title ?? 'element'} around it.`;
+    // One that is ticked stays in sight, so it can be unticked: a copy may have left its section.
+    if ((!from || lockedBy) && !node.props?.[LOCK]) {
+        drop(LOCK);
+    }
+    const field = fields.find((f) => f.name === MARK);
+    if (field && lockedBy) {
+        field.description = `No effect here: "Keep locked" is ticked on the ${name(lockedBy)} around it.`;
+    } else if (field && from) {
+        field.description = `Already released: "Client can edit" is ticked on the ${name(from)} around it.`;
     }
 }
 
@@ -87,7 +113,10 @@ function icon(node, builder) {
     if (showsIcon(node, builder)) {
         return ReleasedIcon;
     }
-    return client && builder?.type?.(node)?.element ? LockedIcon : null;
+    if (client) {
+        return builder?.type?.(node)?.element ? LockedIcon : null;
+    }
+    return node?.props?.[LOCK] && carrier(lineage(node, builder), MARK) ? LockedIcon : null;
 }
 
 function attach(bus) {

@@ -112,6 +112,7 @@ async page => {
   const signs = async ids => (await Promise.all(ids.map(async id => `${await pencil(id)}${await locked(id)}`))).join();
   check('released elements have the pencil, the others are dimmed', await signs(['0-0-0-0', '0-0-0-1', '0-0-0-2', '1-0-0-0', '1-0-0-1']) === '10,01,01,10,10',
     await signs(['0-0-0-0', '0-0-0-1', '0-0-0-2', '1-0-0-0', '1-0-0-1']));
+  check('what the agency keeps locked is locked inside a released section, a marked item in it too', await signs(['1-0-0-2', '1-0-0-3']) === '01,01', await signs(['1-0-0-2', '1-0-0-3']));
   await page.screenshot({ path: 'SHOTS/tree.png' });
 
   // Locked must not be told by a paler tone alone: a lock with a name, and text that can still be read.

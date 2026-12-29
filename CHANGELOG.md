@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- "Keep locked": release a whole section, row, column or grid and leave single elements or items in it out. The agency sees a lock
+  on them in the builder. It wins over every "Client can edit" on the element and inside it.
+
 ## [0.1.2] - 2026-12-28
 
 Tested with YOOtheme Pro 5.0.60 on WordPress 7.2, Joomla 6.2.2 and Joomla 5.4.12.

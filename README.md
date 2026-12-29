@@ -39,7 +39,7 @@ templates component) are never clients, whatever is ticked.
 
 **2. Release the content.** In the builder, open an element and tick **Advanced → Client can edit**. On a section, row,
 column or grid it covers everything inside, and the background image and title of a section or column too; a single grid item can be released on its own. Nothing is released until you do this.
-An element that is released by what is around it says so next to the checkbox. A pencil marks what is released and has something a client can change. Clients see a lock on the other elements.
+An element that is released by what is around it says so next to the checkbox, and offers **Keep locked**: tick it to leave that element and everything inside it out of the release. A pencil marks what is released and has something a client can change. Clients see a lock on the other elements.
 
 **3. Tell the client where to start: "Edit content".**
 

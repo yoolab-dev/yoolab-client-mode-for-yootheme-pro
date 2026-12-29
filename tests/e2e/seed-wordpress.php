@@ -59,6 +59,11 @@ $layout = $el('layout', [], [
                     $el('grid_item', ['title' => 'Item one', 'content' => '<p>First</p>', 'link' => '/']),
                     $el('grid_item', ['title' => 'Item two', 'content' => '<p>Second</p>']),
                 ]),
+                // Taken out of the release again. The lock wins over a mark inside it.
+                $el('text', ['content' => '<p>Kept text</p>', 'yoolab_client_lock' => true]),
+                $el('grid', ['yoolab_client_lock' => true], [
+                    $el('grid_item', ['title' => 'Kept item', 'yoolab_client' => true]),
+                ]),
             ]),
         ]),
     ]),
