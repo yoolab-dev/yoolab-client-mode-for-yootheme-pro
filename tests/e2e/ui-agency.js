@@ -9,7 +9,8 @@ async page => {
     + `&site=${encodeURIComponent(site)}`;
   const results = [], errs = [];
   const check = (name, pass, detail = '') => results.push(`${pass ? 'PASS' : 'FAIL'}  ${name}${pass ? '' : '  -> ' + String(detail).slice(0, 300)}`);
-  const onError = e => errs.push(String(e).slice(0, 200)); page.on('pageerror', onError);
+  // Joomla's code editor (CodeMirror) causes this notice in WebKit; browsers go on after it. This plugin observes no sizes.
+  const onError = e => { if (!/ResizeObserver loop completed/.test(String(e))) errs.push(String(e).slice(0, 200)); }; page.on('pageerror', onError);
   page.on('dialog', d => d.accept().catch(() => {}));
   const wait = ms => page.waitForTimeout(ms);
   await page.context().clearCookies();
