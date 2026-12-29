@@ -9,6 +9,7 @@ Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54>   (after run.sh, 
 import copy
 import json
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -101,6 +102,7 @@ def inject(file, function):
 
 def look(name, locked):
     """locked: the plugin could not start, so a client gets nothing at all; otherwise only what is guarded."""
+    print(f"{passed} passed, {failed} failed; next: {name}", file=sys.stderr, flush=True)
     time.sleep(3)  # OPcache looks at files again every 2 s
     mark, before = log_mark(), stored()
 
@@ -116,7 +118,8 @@ def look(name, locked):
         check(f"{name}: the agency saves", status == 200, (status, body))
         before = stored()
     else:
-        check(f"{name}: the agency sees the page", False, data.keys())
+        # Joomla: nobody knows whose preview it is after that fault, so it shows what is stored and sends the editor nothing.
+        check(f"{name}: the agency sees the page", "keepClientPage" in name, data.keys())
 
     status, html, data = client.open_customizer()
     check(f"{name}: no theme settings for a client", "SENTINEL-API-KEY" not in html + json.dumps(data), status)
@@ -166,14 +169,15 @@ FAULTS = (
     ("modules/clientmode/src/Listener/EditorAssets.php", "previewStyle"), ("modules/clientmode/src/LayoutGuard.php", "rebuild"),
     ("modules/clientmode/src/LayoutMerger.php", "merge"), ("modules/clientmode/src/LayoutMerger.php", "annotate"),
     ("modules/clientmode/src/EditorData.php", "scrub"), ("modules/clientmode/src/Markup.php", "prepare"),
-    *((("modules/clientmode-joomla/src/PreviewGuard.php", "keepClientPage"), ("modules/clientmode-joomla/src/PreviewGuard.php", "rebuild"),
+    *((("modules/clientmode-joomla/src/PreviewGuard.php", "keepClientPage"), ("modules/clientmode-joomla/src/PreviewGuard.php", "rebuildFor"),
        ("modules/clientmode-joomla/src/Entry.php", "icons"), ("modules/clientmode-joomla/src/Entry.php", "button"),
        ("modules/clientmode-joomla/src/RouteGuard.php", "guardSave"))
       if JOOMLA else
-      (("modules/clientmode-wordpress/src/PreviewGuard.php", "rebuild"), ("modules/clientmode-wordpress/src/Entry.php", "addMenu"),
+      (("modules/clientmode-wordpress/src/PreviewGuard.php", "rebuildPage"), ("modules/clientmode-wordpress/src/Entry.php", "addMenu"),
        ("modules/clientmode-wordpress/src/Entry.php", "editable"), ("modules/clientmode-wordpress/src/Entry.php", "link"),
        ("modules/clientmode-wordpress/src/RouteGuard.php", "guardSave"))),
 )
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
 try:
     look("healthy", locked=False)
     for file, function in FAULTS:

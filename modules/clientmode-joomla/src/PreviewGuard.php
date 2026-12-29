@@ -12,6 +12,7 @@ use ClientMode\LayoutGuard;
 use ClientMode\LayoutMerger;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\User\User;
 use Joomla\CMS\User\UserFactoryInterface;
 use YOOtheme\Builder;
 use YOOtheme\Builder\Joomla\ArticleHelper;
@@ -81,16 +82,25 @@ final class PreviewGuard
      */
     public static function rebuild($event): void
     {
+        // Runs for every visitor too. A fault below stops a client's preview only: rather no page than an unchecked one.
+        if (JoomlaAudience::$previewer !== null) {
+            self::rebuildFor(JoomlaAudience::$previewer, $event);
+        }
+    }
+
+    /** @param ContentPrepareEvent $event */
+    private static function rebuildFor(User $client, $event): void
+    {
         $config = app(Config::class);
-        $page = JoomlaAudience::$previewer === null ? null : $config->get('req.customizer.page');
-        if (JoomlaAudience::$previewer === null || !$page) {
+        $page = $config->get('req.customizer.page');
+        if (!$page) {
             return;
         }
         $config->del('req.customizer.page');
 
         $article = $event->getContext() === 'com_content.article' && ArticleHelper::isArticleView() ? $event->getItem() : null;
         if ($article === null || !is_array($page) || empty($page['content'])
-            || !JoomlaAudience::mayEdit(JoomlaAudience::$previewer, Typed::int($article->id), Typed::int($article->created_by))) {
+            || !JoomlaAudience::mayEdit($client, Typed::int($article->id), Typed::int($article->created_by))) {
             return;
         }
         $layout = LayoutGuard::rebuild(
@@ -101,7 +111,7 @@ final class PreviewGuard
             Sanitizer::sanitize(...),
             'preview',
             Typed::int($article->id),
-            (int) JoomlaAudience::$previewer->id,
+            (int) $client->id,
         );
         if ($layout !== null) {
             $config->set('req.customizer.page', ['id' => Typed::int($article->id), 'content' => $layout]);

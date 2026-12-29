@@ -46,9 +46,19 @@ final class PreviewGuard
     /** `template_include`, before YOOtheme renders the previewed page. */
     public static function rebuild(mixed $template): mixed
     {
+        // Runs for every visitor too. A fault below stops a client's preview only: rather no page than an unchecked one.
+        if (WordpressAudience::current()) {
+            self::rebuildPage();
+        }
+
+        return $template;
+    }
+
+    private static function rebuildPage(): void
+    {
         $config = app(Config::class);
-        if (!$config->get('app.isCustomizer') || !WordpressAudience::current()) {
-            return $template;
+        if (!$config->get('app.isCustomizer')) {
+            return;
         }
 
         $post = is_singular() ? get_queried_object() : null;
@@ -69,8 +79,6 @@ final class PreviewGuard
                 $config->set('req.customizer', ['page' => ['id' => $post->ID, 'content' => $layout]]);
             }
         }
-
-        return $template;
     }
 
     /** `template_include` after YOOtheme: tell the editor what is released, leave out pages this client may not edit. */
