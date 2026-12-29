@@ -135,21 +135,26 @@ async page => {
   check('the name of a locked element can be read (4.5:1)', nameContrast >= 4.5, nameContrast);
 
   // A finger on an element must scroll the list; YOOtheme keeps that gesture for its drag and drop.
-  const size = page.viewportSize() ?? { width: 1280, height: 720 };
-  await page.setViewportSize({ width: size.width, height: 360 }); await wait(500);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  const scrolled = () => page.evaluate(() => { let n = document.querySelector('[data-id="page#0-0-0-0"]'); while (n && !(n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; return n ? n.scrollTop : -1; });
-  const finger = await page.locator('[data-id="page#0-0-0-0"]').boundingBox();
-  const top = await scrolled();
-  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: Math.round(finger.x + 60), y }] });
-  const startY = Math.round(finger.y + 20);
-  await touch('touchStart', startY);
-  for (let step = 1; step <= 12; step++) { await touch('touchMove', startY - step * 10); await wait(30); }
-  await touch('touchEnd'); await wait(800);
-  check('a finger on an element scrolls the list', top === 0 && await scrolled() > 50, [top, await scrolled()]);
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
-  await page.setViewportSize(size); await wait(500);
+  const gesture = await page.locator('[data-id="page#0-0-0-0"]').evaluate(e => { while (e && !e.style.touchAction) e = e.parentElement; return e ? getComputedStyle(e).touchAction : 'none set'; });
+  check('the list leaves the finger to the browser', gesture === 'auto', gesture);
+  // Only Chrome can be given a real finger from a test.
+  if (await page.evaluate(() => 'chrome' in window)) {
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: size.width, height: 360 }); await wait(500);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const scrolled = () => page.evaluate(() => { let n = document.querySelector('[data-id="page#0-0-0-0"]'); while (n && !(n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; return n ? n.scrollTop : -1; });
+    const finger = await page.locator('[data-id="page#0-0-0-0"]').boundingBox();
+    const top = await scrolled();
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: Math.round(finger.x + 60), y }] });
+    const startY = Math.round(finger.y + 20);
+    await touch('touchStart', startY);
+    for (let step = 1; step <= 12; step++) { await touch('touchMove', startY - step * 10); await wait(30); }
+    await touch('touchEnd'); await wait(800);
+    check('a finger on an element scrolls the list', top === 0 && await scrolled() > 50, [top, await scrolled()]);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
+    await page.setViewportSize(size); await wait(500);
+  }
 
   const visible = sel => page.locator(sel).evaluateAll(els => els.filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length);
   check('no add, copy, save or delete buttons', await visible('[class*=yo-builder-icon-add], .yo-builder-icon-copy, .yo-builder-icon-save, .yo-builder-icon-delete') === 0);
