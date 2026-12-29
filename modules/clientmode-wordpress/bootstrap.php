@@ -21,6 +21,9 @@ return [
         'wp_insert_post_data' => [ContentGuard::class => ['handle', PHP_INT_MAX, 2]],
         // Media have a filter of their own.
         'wp_insert_attachment_data' => [ContentGuard::class => ['handle', PHP_INT_MAX, 2]],
+        'wp_handle_upload_prefilter' => [UploadGuard::class => ['file', PHP_INT_MAX]],
+        'wp_handle_sideload_prefilter' => [UploadGuard::class => ['file', PHP_INT_MAX]],
+        'wp_upload_bits' => [UploadGuard::class => ['bits', PHP_INT_MAX]],
         // Around YOOtheme's own listener (-10).
         'theme_mod_config' => [PreviewGuard::class => [['rememberConfig', -11], ['dropSettings', -9]]],
         // Around YOOtheme's page renderer (10).
