@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ClientMode\Link;
 use ClientMode\Markup;
 
 require_once __DIR__ . '/../doubles/browser.php';
@@ -84,6 +85,21 @@ it('keeps attribute text inside the attribute and shows it as typed', function (
         ->and(Markup::attribute($clean))->toBe($clean);
 })->with(['He said "hi"', 'x" onerror="alert(1)', 'a < b > c', "it's 5 & more", 'plain']);
 
+it('leaves no quoted address in a text: YOOtheme would complete it and end the attribute around it', function (string $value) {
+    $tag = '<a title="' . htmlspecialchars($value, ENT_COMPAT) . '">x</a>';
+    foreach ([Markup::text($value), Markup::attribute($value), Markup::html("<p>{$value}</p>"), Markup::html($tag)] as $clean) {
+        expect($clean)->not->toMatch("/=\\s*'/");
+    }
+    expect(Browser::between(Markup::text($value)))->toBe(['text' => $value, 'live' => []])
+        ->and(Browser::rawAttribute(Markup::attribute($value)))->toBe(['text' => $value, 'live' => []])
+        ->and(Browser::caption(Markup::html($tag))['live'])->toBe(['a', "title={$value}"]);
+})->with([
+    'address' => ["x src='y' onerror=alert(1) z"],
+    'two addresses' => ["x src='y' href='z' onerror=alert(1)"],
+    'spaces' => ["x src= \t'y' onerror=alert(1) z"],
+    'repeated' => ["x src='='y' onerror=alert(1) z"],
+]);
+
 it('knows an address by the scheme a browser would use', function (string $url, bool $allowed) {
     expect(Markup::allowedUrl($url))->toBe($allowed);
 })->with([
@@ -105,4 +121,10 @@ it('knows an address by the scheme a browser would use', function (string $url, 
 
 it('keeps a typed less-than sign from the filter, not a tag', function () {
     expect(Markup::prepare('a < b, <3, 1<2 <b>bold</b><br/></p>'))->toBe('a &lt; b, &lt;3, 1&lt;2 <b>bold</b><br/></p>');
+});
+
+it('takes long addresses, but none that would keep the server busy', function () {
+    $address = fn(int $length): string => '/' . str_repeat('a', $length - 1);
+    expect(Link::clean($address(8192)))->toBe($address(8192))
+        ->and(Link::clean($address(8193)))->toBe('');
 });

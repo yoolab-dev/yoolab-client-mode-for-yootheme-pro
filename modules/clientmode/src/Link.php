@@ -9,9 +9,15 @@ final class Link
 {
     public const array SCHEMES = ['http', 'https', 'mailto', 'tel', 'sms', 'whatsapp'];
 
+    /** Longer than any address in use. Decoding below takes the square of the length, minutes for a few megabytes. */
+    private const int MAX_LENGTH = 8192;
+
     /** @return string '' = refused */
     public static function clean(string $value): string
     {
+        if (strlen($value) > self::MAX_LENGTH) {
+            return '';
+        }
         // Browsers ignore control characters inside a scheme, so they go before the check.
         do {
             $before = $value;

@@ -311,13 +311,20 @@ check("image address cannot bring a layout", status == 422 and "IMAGEHACK" not i
 status, item, intro = save_item(image=f"{FOLDER}/x.jpg", image_alt='x" onerror="alert(1)')
 check("image is saved (so the next check is real)", status == 200 and f"{FOLDER}/x.jpg" in intro, intro)
 check("alt text cannot leave its attribute", not Handlers(intro).found, intro)
-save_item(image_alt='He said "hi"')
+save_item(image_alt='He said "it\'s"')
 shown = column(load(client), 1)[1]["children"][0]["props"].get("image_alt")
-check("quotes in an alt text come back as typed", shown == 'He said "hi"', shown)
+check("quotes in an alt text come back as typed", shown == 'He said "it\'s"', shown)
 for label, value in ENCODED:
     status, item, _ = save_item(title=value, content=f"<p>{value}</p>")
     values = [item.get("title", ""), item.get("content", "")]
     check(f"no live markup in a lightbox caption: {label}", status == 200 and not any(Handlers(v).found + Handlers(caption(v)).found for v in values), values)
+for attribute in ("src", "href", "poster", "data-src"):
+    value = f"A {attribute}='x' onerror=alert(1) z"
+    status, item, _ = save_item(image=f"{FOLDER}/x.jpg", title=value, image_alt=value, content=f'<p><a href="/" title="{value}">Text</a></p>')
+    _, public = client.request(PAGE)
+    check(f"an address written in a text stays text: {attribute}", status == 200 and "Text</a>" in public and "onerror" not in Handlers(public).found, item)
+status, _, _ = save_item(link="/?" + "a" * 10000)
+check("a link of thousands of characters is refused", status == 422, status)
 status, item, _ = save_item(title='a < b, <3 and "quotes"', content="<p>1 &lt; 2 &amp; 3</p>")
 _, public = client.request(PAGE)
 check("normal signs still show", 'a < b, <3 and "quotes"' in html_lib.unescape(public) and "1 < 2 & 3" in html_lib.unescape(public), item)
@@ -476,6 +483,32 @@ def wordpress_doors():
         _, body = client.rest(f"media/{media}?context=edit")
         check("a media description cannot carry a layout", "RESTHACK" not in body, body)
         client.rest(f"media/{media}?force=true", method="DELETE")
+    # YOOtheme lets everybody upload SVG files and can print them into the page, where a script inside would run.
+    drawing = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">{}<path d="M0 0h9v9z"/></svg>'
+    script = drawing.format('<image href="x" onerror="alert(1)"/>')
+
+    def upload(session, name, content):
+        _, nonce = session.request("/wp-admin/admin-ajax.php?action=rest-nonce")
+        status, body = session.request("/wp-json/wp/v2/media", content.encode(), {
+            "X-WP-Nonce": nonce.strip(), "Content-Type": "image/svg+xml", "Content-Disposition": f'attachment; filename="{name}"'})
+        if status == 201:
+            session.rest(f"media/{json.loads(body)['id']}?force=true", method="DELETE")
+        return status, body
+
+    status, body = upload(client, "drawing.svg", drawing.format(""))
+    check("a client uploads an SVG drawing", status == 201, (status, body))
+    for name in ("script.svg", "script.s?vg", "script.svg."):
+        status, body = upload(client, name, script)
+        check(f"an SVG with a script is refused with a reason: {name}", status >= 400 and ("Not uploaded." in body or "not allowed" in body), (status, body))
+    status, body = client.request("/xmlrpc.php", (
+        "<?xml version='1.0'?><methodCall><methodName>wp.uploadFile</methodName><params><param><value><int>1</int></value></param>"
+        "<param><value>client</value></param><param><value>yootheme-local-123</value></param><param><value><struct>"
+        "<member><name>name</name><value>script.svg</value></member><member><name>type</name><value>image/svg+xml</value></member>"
+        f"<member><name>bits</name><value><base64>{base64.b64encode(script.encode()).decode()}</base64></value></member>"
+        "</struct></value></param></params></methodCall>").encode(), {"Content-Type": "text/xml"})
+    check("...through XML-RPC too", "faultString" in body and "Not uploaded." in body, (status, body))
+    status, body = upload(admin, "script.svg", script)
+    check("...and the agency's uploads are not touched", status == 201, (status, body))
     status, _ = client.rest(f"pages/{PID}", {"title": "Client page"})
     check("title still editable on a builder page", status == 200 and stored() == before, status)
 

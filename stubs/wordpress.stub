@@ -70,6 +70,7 @@ function wp_kses_post(string $data): string {}
 function esc_url_raw(string $url, ?array $protocols = null): string {}
 function esc_url(string $url): string {}
 function esc_attr(string $text): string {}
+function sanitize_file_name(string $filename): string {}
 function esc_html(string $text): string {}
 function esc_html__(string $text, string $domain = 'default'): string {}
 function __(string $text, string $domain = 'default'): string {}

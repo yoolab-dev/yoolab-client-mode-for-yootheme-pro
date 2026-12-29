@@ -10,6 +10,9 @@ namespace ClientMode;
  * YOOtheme's templates print these values as they are, some of them inside an attribute, and its lightbox puts a title
  * and content through an attribute that is read back as HTML: one level of character references is decoded there, so
  * `&lt;img onerror=…&gt;` becomes a tag. The results below mean the same before and after that extra decoding.
+ *
+ * YOOtheme then completes the relative addresses of the finished page by pattern, also in what is only the text of an
+ * attribute: ` src='x'` there comes out with double quotes and ends it. So no single quote may follow a `=`.
  */
 final class Markup
 {
@@ -39,7 +42,7 @@ final class Markup
             flags: PREG_OFFSET_CAPTURE,
         );
 
-        return self::keepComment($value);
+        return self::keepComment((string) preg_replace("/(=\\s*+)'/", '$1&#039;', $value));
     }
 
     /**
@@ -55,16 +58,16 @@ final class Markup
         return str_replace(self::BREAK, '<br>', self::text($plain($value)));
     }
 
-    /** Plain text printed inside a double-quoted attribute. */
+    /** Plain text printed inside a double-quoted attribute. No single quote either, see above. */
     public static function attribute(string $value): string
     {
-        return strtr($value, ['"' => '&quot;', '<' => '&lt;', '>' => '&gt;']);
+        return strtr($value, ['"' => '&quot;', "'" => '&#039;', '<' => '&lt;', '>' => '&gt;']);
     }
 
     /** The quotes attribute() encoded, as the client typed them. The rest stays: a bare `<b>` would be taken for a tag. */
     public static function typed(string $value): string
     {
-        return str_replace('&quot;', '"', $value);
+        return strtr($value, ['&quot;' => '"', '&#039;' => "'"]);
     }
 
     /** HTML that the CMS's filter has already reduced to allowed tags and attributes. */
@@ -118,8 +121,8 @@ final class Markup
                     return '';
                 }
 
-                // A double quote would end the attribute after the extra decoding.
-                return $match[1] . '="' . htmlspecialchars(str_replace('"', "'", $value), ENT_COMPAT, 'UTF-8') . '"';
+                // A double quote would end the attribute after the extra decoding. For the single one see above.
+                return $match[1] . '="' . htmlspecialchars(str_replace('"', "'", $value), ENT_QUOTES, 'UTF-8') . '"';
             },
             $tag,
         );
