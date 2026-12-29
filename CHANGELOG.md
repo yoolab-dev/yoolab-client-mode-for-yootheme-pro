@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **PHP 8.4 or newer is now required** (it was 8.3). A site on PHP 8.3 keeps the version it has and gets no further
+  updates: raise PHP first. Neither CMS installs this version on an older PHP.
+
+### Added
+
+- **Notice of new versions on WordPress.** The plugins screen shows new releases, with WordPress's own "update now" and
+  automatic updates (off until you turn them on). The downloaded file must match the checksum of the release, or nothing
+  is installed. Versions up to 0.2.1 do not look for updates on WordPress: install this one by hand, once. Joomla already
+  shows new releases under *System → Update → Extensions*.
+- Each release comes with a list of what is inside it (SBOM, CycloneDX format).
+
+### Fixed
+
+- **A damaged installation locks clients out instead of letting them in.** After an interrupted update, for example, nobody
+  can check what a client sends. On Joomla, YOOtheme Pro alone would then have opened its whole builder to clients below
+  Manager. Now clients get no builder and cannot change a page that has a layout until the plugin is installed again.
+  Visitors and the agency go on as usual, and administrators of WordPress see a notice.
+- **A fault in the plugin no longer takes a page or the agency's builder down.** The PHP error log gets one line that names
+  the fault. Running out of memory or time cannot be caught this way.
+
 ## [0.2.1] - 2026-12-29
 
 ### Security

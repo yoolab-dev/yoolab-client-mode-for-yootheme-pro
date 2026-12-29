@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end suite on the lab (tests/e2e/lab/setup.sh first): installs the built zip, then runs the server checks
-# (attack.py) and the browser flows (ui-client.js, ui-agency.js, ui-visitor.js).
+# (attack.py), the injected faults (faults.py) and the browser flows (ui-client.js, ui-agency.js, ui-visitor.js).
 #
 # Usage: tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54 ...]   (default: all three)
 #   Needs `bin/build.sh all 0.0.0-dev`. PW=<playwright-cli>, SHOTS=<directory for screenshots>.
+#   FAULTS=0 skips the injected faults: they do not depend on the browser and take the longest.
 #   VERSION=<x.y.z> tests the zips of a release instead.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -70,6 +71,7 @@ for target in "${targets[@]}"; do
     install_plugin "$target"
     echo "== $target, server"
     python3 "$here/attack.py" "$target" || failed=1
+    ((${FAULTS:-1} == 0)) || python3 "$here/faults.py" "$target" || failed=1
     if ((ui)); then browser "$target" "$port"; fi
 done
 echo "screenshots: $shots"
