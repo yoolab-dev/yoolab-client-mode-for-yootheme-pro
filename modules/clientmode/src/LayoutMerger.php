@@ -15,6 +15,9 @@ final class LayoutMerger
     /** Set by the agency on an element; everything inside inherits it. */
     public const MARK = 'yoolab_client';
 
+    /** Set by the agency too: takes an element out of a release around it. Wins over every mark on it and inside it. */
+    public const LOCK = 'yoolab_client_lock';
+
     /** Computed for the client's editor only, never stored. */
     public const OPEN = 'yoolab_client_open';
 
@@ -39,7 +42,7 @@ final class LayoutMerger
     ) {}
 
     /** @throws StructureChanged */
-    public function merge(\stdClass $stored, \stdClass $submitted, bool $released = false, string $path = '0'): \stdClass
+    public function merge(\stdClass $stored, \stdClass $submitted, ?bool $around = false, string $path = '0'): \stdClass
     {
         $type = self::type($stored);
         $children = self::children($stored);
@@ -51,7 +54,7 @@ final class LayoutMerger
 
         $props = self::props($stored);
         $new = self::props($submitted);
-        $released = $released || !empty($props[self::MARK]);
+        $released = self::released($props, $around);
         $bound = self::boundProps($stored);
 
         foreach (($this->contentFields)($type) as $name => $kind) {
@@ -90,14 +93,24 @@ final class LayoutMerger
     }
 
     /**
+     * Released for clients, by its own mark or the one around it? Null = kept locked, and so is everything inside.
+     *
+     * @param array<string, mixed> $props
+     */
+    private static function released(array $props, ?bool $around): ?bool
+    {
+        return $around === null || !empty($props[self::LOCK]) ? null : $around || !empty($props[self::MARK]);
+    }
+
+    /**
      * Tells the client's editor which nodes are released (own mark or an ancestor's) and which props are dynamic.
      * The source definition itself is left out: merge() takes it from the stored layout. Encoded quotes are shown as typed.
      */
-    public static function annotate(\stdClass $node, bool $released = false): \stdClass
+    public static function annotate(\stdClass $node, ?bool $around = false): \stdClass
     {
         $props = self::props($node);
-        $released = $released || !empty($props[self::MARK]);
-        $props[self::OPEN] = $released;
+        $released = self::released($props, $around);
+        $props[self::OPEN] = $released === true;
         $bound = self::boundProps($node);
         foreach (array_keys($bound) as $name) {
             $props[self::BOUND . $name] = true;

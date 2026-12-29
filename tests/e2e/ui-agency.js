@@ -42,9 +42,11 @@ async page => {
   await page.screenshot({ path: 'SHOTS/agency.png' });
   const hint = page.getByText('Already released: "Client can edit" is ticked on the Section around it.').locator('visible=true');
   check('no word about a release from above where there is none', await hint.count() === 0);
+  const keep = page.getByText('Keep locked', { exact: true }).locator('visible=true').locator('xpath=ancestor-or-self::label').locator('input');
+  check('nothing to keep locked outside a release', await keep.count() === 0, await keep.count());
   await box.check(); await wait(1200);
   await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
-  const icons = await page.locator('.yo-builder .yoolab-client-icon').count();
+  const icons = await page.locator('.yo-builder .yoolab-client-icon:not(.yoolab-client-icon-locked)').count();
   // Two marked elements and the one just marked, the released section, and the two elements that inherit from it.
   check('the pencil shows what is released, at once', icons === 6 && await page.locator('[data-id="page#0-0-0-1"] .yoolab-client-icon').count() === 1, icons);
   check('no dimming for the agency', await page.locator('.yo-builder-element-status-yoolab-locked').count() === 0);
@@ -52,7 +54,20 @@ async page => {
   await page.locator('[data-id="page#1-0-0-0"] > a[aria-label=Edit]').click({ force: true }); await wait(1200);
   await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
   check('an element released by its section says so', await hint.count() === 1);
+  check('and can be kept locked', await keep.count() === 1 && !await keep.isChecked(), await keep.count());
   await page.screenshot({ path: 'SHOTS/agency-inherited.png' });
+  await keep.check(); await wait(1200);
+  const lock = id => page.locator(`[data-id="page#${id}"] .yoolab-client-icon-locked`);
+  await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
+  check('the lock shows at once, in place of the pencil', await lock('1-0-0-0').count() === 1 && await page.locator('[data-id="page#1-0-0-0"] .yoolab-client-icon').count() === 1
+    && await lock('1-0-0-0').getAttribute('aria-label') === 'Kept locked for clients', await lock('1-0-0-0').count());
+  check('locks stored earlier show too, and only those', await lock('1-0-0-2').count() === 1 && await lock('1-0-0-3').count() === 1 && await page.locator('.yo-builder .yoolab-client-icon-locked').count() === 3);
+  await page.screenshot({ path: 'SHOTS/agency-kept.png' });
+  await page.locator('[data-id="page#1-0-0-3"] > a[aria-label=Edit]').click({ force: true }); await wait(1200);
+  await page.locator('.yo-sidebar-section:visible').getByText('Kept item').first().click(); await wait(1200);
+  await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
+  check('an item inside something locked says that its mark has no effect', await page.getByText('No effect here: "Keep locked" is ticked on the Grid around it.').locator('visible=true').count() === 1 && await keep.count() === 0, await keep.count());
+  await page.screenshot({ path: 'SHOTS/agency-kept-item.png' });
   await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800);
   await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
   const plain = joomla ? `${base}/index.php?option=com_content&view=article&id=PLAIN` : `${base}/?page_id=PLAIN`;
@@ -66,7 +81,7 @@ async page => {
   await page.locator('.yo-builder-section').locator('visible=true').first().hover();
   await page.locator('.yo-builder-nav-section .yo-builder-icon-edit').locator('visible=true').first().click(); await wait(1200);
   await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
-  check('the footer has no "Client can edit"', await page.getByText('Name', { exact: true }).locator('visible=true').count() > 0 && await page.getByText('Client can edit').locator('visible=true').count() === 0);
+  check('the footer has no "Client can edit"', await page.getByText('Name', { exact: true }).locator('visible=true').count() > 0 && await page.getByText('Client can edit').locator('visible=true').count() === 0 && await keep.count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-footer.png' });
   check('no script errors', errs.length === 0, errs.join(' | '));
   page.off('pageerror', onError);

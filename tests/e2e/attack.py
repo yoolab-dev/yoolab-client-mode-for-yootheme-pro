@@ -183,11 +183,15 @@ check("line breaks of a title stay, other tags go", status == 200 and "One<br>tw
 print("\n# Everything else is dropped")
 PID = reset(); page = load(client); base = tree(stored())
 client.save(page)  # normalised by YOOtheme's own load/save, no change
-base = tree(stored())
+base_raw = stored()
+base = tree(base_raw)
 p = load(client)
 column(p)[0]["props"].update(content="Allowed", title_element="h6", css=".el{color:red}", attributes="onclick=alert(1)", **{"class": "hacked"})
 column(p)[1]["props"].update(content="<p>HACKED unmarked</p>", yoolab_client=True)
 column(p)[2]["props"]["content"] = "<script>alert('html')</script>"
+column(p, 1)[2]["props"] = {"content": "<p>HACKED kept text</p>", "yoolab_client": True}
+column(p, 1)[3]["props"] = {"yoolab_client": True}
+column(p, 1)[3]["children"][0]["props"]["title"] = "HACKED kept item"
 column(p)[3]["props"]["content"] = "HACKED bound"
 column(p)[0]["source"] = {"query": {"name": "users"}, "props": {"content": {"name": "email"}}}
 p["content"]["children"][0]["props"]["style"] = "primary"
@@ -197,6 +201,7 @@ check("save accepted, released value applied", status == 200 and "Allowed" in ra
 for bad in ("HACKED", "alert(", "hacked", "h6", '"users"', '"primary"'):
     check(f"dropped: {bad}", bad not in raw)
 check("structure and settings identical", strip(tree(raw)) == strip(base))
+check("kept elements are as stored", raw.count("Kept text") == base_raw.count("Kept text") > 0 and raw.count("Kept item") == base_raw.count("Kept item") > 0)
 
 print("\n# Hostile content in a released field")
 for label, value, bad in (
