@@ -4,9 +4,10 @@
  * Plugin URI: https://github.com/yoolab-dev/yoolab-client-mode-for-yootheme-pro
  * Description: Lets clients change only the texts, images and links the agency released, in YOOtheme Pro's own builder. Not affiliated with YOOtheme GmbH.
  * Version: {{VERSION}}
- * Author: Lucas C.S.
- * Author URI: https://github.com/lucascouts
+ * Author: Yoolab
+ * Author URI: https://yoolab.dev
  * License: MIT
+ * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-client-mode-for-yootheme-pro
  * Requires at least: 6.4
  * Requires PHP: 8.4

@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 - **PHP 8.4 or newer is now required** (it was 8.3). A site on PHP 8.3 keeps the version it has and gets no further
   updates: raise PHP first. Neither CMS installs this version on an older PHP.
+- **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
 
 ### Added
 
