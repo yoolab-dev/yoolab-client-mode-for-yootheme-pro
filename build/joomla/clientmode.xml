@@ -7,6 +7,7 @@
     <version>{{VERSION}}</version>
     <description>Lets clients change only the texts, images and links the agency released, in YOOtheme Pro's own builder. Not affiliated with YOOtheme GmbH.</description>
     <creationDate>{{DATE}}</creationDate>
+    <copyright>(C) 2026 Yoolab</copyright>
     <license>MIT</license>
     <namespace path="src">Joomla\Plugin\System\ClientMode</namespace>
     <scriptfile>script.php</scriptfile>
