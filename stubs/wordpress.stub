@@ -31,6 +31,14 @@ function get_userdata(int $user_id): WP_User|false {}
  */
 function get_users(array $args = []): array {}
 function get_role(string $role): ?WP_Role {}
+function is_multisite(): bool {}
+/**
+ * @param array{fields: 'ids', number: int} $args
+ * @return list<int>
+ */
+function get_sites(array $args): array {}
+function switch_to_blog(int $new_blog_id): bool {}
+function restore_current_blog(): bool {}
 function wp_roles(): WP_Roles {}
 function is_admin(): bool {}
 function is_singular(): bool {}

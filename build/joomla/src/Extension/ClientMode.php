@@ -11,7 +11,6 @@ use ClientMode\Joomla\Entry;
 use ClientMode\Joomla\JoomlaAudience;
 use Joomla\CMS\Event\Table\BeforeStoreEvent;
 use Joomla\CMS\Plugin\CMSPlugin;
-use Joomla\Event\DispatcherInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Module\Quickicon\Administrator\Event\QuickIconsEvent;
@@ -28,9 +27,9 @@ final class ClientMode extends CMSPlugin implements SubscriberInterface
      * @param \Closure(\Throwable): void $lock
      * @param \Closure(mixed): void $guard refuses a client's change of a layout, without any class of ours
      */
-    public function __construct(DispatcherInterface $dispatcher, array $config, private readonly \Closure $lock, private readonly \Closure $guard)
+    public function __construct(array $config, private readonly \Closure $lock, private readonly \Closure $guard)
     {
-        parent::__construct($dispatcher, $config);
+        parent::__construct($config);
     }
 
     public static function getSubscribedEvents(): array

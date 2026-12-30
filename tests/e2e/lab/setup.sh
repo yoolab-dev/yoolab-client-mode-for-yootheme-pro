@@ -30,6 +30,7 @@ wordpress() {
     wp core is-installed || wp core install --url=http://localhost:8850 --title="Client Mode Lab" \
         --admin_user=admin --admin_password=yootheme-local-123 --admin_email=admin@example.test --skip-email
     wp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
+    wp rewrite structure '/%postname%/' >/dev/null # the tests open /client-page/
     echo "lab: WordPress $(wp core version), YOOtheme $(wp theme get yootheme --field=version)"
 }
 
