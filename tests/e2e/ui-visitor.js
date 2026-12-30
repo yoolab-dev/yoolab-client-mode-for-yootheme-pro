@@ -15,7 +15,7 @@ async page => {
   await page.goto(site); await wait(1000);
   let found = await ran();
   check('no script runs in the page', found === '', found);
-  const scripts = () => page.locator('a[href]').evaluateAll(links => links.filter(a => a.protocol === 'javascript:').map(a => a.outerHTML));
+  const scripts = () => page.locator('a[href]').evaluateAll(links => links.filter(a => ['javascript:', 'data:', 'vbscript:'].includes(a.protocol)).map(a => a.outerHTML));
   const links = await scripts();
   check('no script link in the page', links.length === 0, links);
 
