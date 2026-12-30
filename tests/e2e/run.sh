@@ -18,7 +18,7 @@ pw="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 shots="${SHOTS:-$(mktemp -d)}"
 slug=yoolab-client-mode-for-yootheme-pro
 version="${VERSION:-0.0.0-dev}"
-session=clientmode-e2e
+session="clientmode-e2e-${targets[0]}" # one browser per run, so the sites can be tested side by side
 failed=0
 
 dc() { "$here/lab/compose.sh" "$@"; }
