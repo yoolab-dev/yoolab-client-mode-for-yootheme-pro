@@ -134,8 +134,8 @@ XML
     echo "build: $dist/clientmode-joomla-update.xml"
 }
 
-wordpress() { stage wordpress "$slug" clientmode clientmode-wordpress && update_json && sbom wordpress; }
-joomla() { stage joomla clientmode clientmode clientmode-joomla && update_xml && sbom joomla; }
+wordpress() { stage wordpress "$slug" clientmode clientmode-wordpress; update_json; sbom wordpress; }
+joomla() { stage joomla clientmode clientmode clientmode-joomla; update_xml; sbom joomla; }
 
 mkdir -p "$dist"
 case "$target" in
