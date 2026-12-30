@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
 use ClientMode\LayoutGuard;
 use ClientMode\LayoutMerger;
 use YOOtheme\Builder;
@@ -45,13 +46,23 @@ final class PreviewGuard
     /** `template_include`, before YOOtheme renders the previewed page. */
     public static function rebuild(mixed $template): mixed
     {
+        // Runs for every visitor too. A fault below stops a client's preview only: rather no page than an unchecked one.
+        if (WordpressAudience::current()) {
+            self::rebuildPage();
+        }
+
+        return $template;
+    }
+
+    private static function rebuildPage(): void
+    {
         $config = app(Config::class);
-        if (!$config->get('app.isCustomizer') || !WordpressAudience::current()) {
-            return $template;
+        if (!$config->get('app.isCustomizer')) {
+            return;
         }
 
         $post = is_singular() ? get_queried_object() : null;
-        $page = $config->get('req.customizer.page');
+        $page = Typed::map($config->get('req.customizer.page'));
         $config->set('req.customizer', []);
         if ($post instanceof \WP_Post && current_user_can('edit_post', $post->ID) && !empty($page['content'])) {
             $layout = LayoutGuard::rebuild(
@@ -68,8 +79,6 @@ final class PreviewGuard
                 $config->set('req.customizer', ['page' => ['id' => $post->ID, 'content' => $layout]]);
             }
         }
-
-        return $template;
     }
 
     /** `template_include` after YOOtheme: tell the editor what is released, leave out pages this client may not edit. */
@@ -79,8 +88,8 @@ final class PreviewGuard
         if (!$config->get('app.isCustomizer') || !WordpressAudience::current()) {
             return $template;
         }
-        $page = $config->get('customizer.page');
-        if (is_array($page) && !current_user_can('edit_post', (int) $page['id'])) {
+        $page = Typed::map($config->get('customizer.page'));
+        if ($page !== [] && !current_user_can('edit_post', Typed::int($page['id'] ?? 0))) {
             $config->del('customizer.page');
         } elseif (($page['content'] ?? null) instanceof \stdClass) {
             $config->set('customizer.page.content', LayoutMerger::annotate($page['content']));

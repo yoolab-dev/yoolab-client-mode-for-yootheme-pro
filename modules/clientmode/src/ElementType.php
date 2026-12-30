@@ -19,18 +19,22 @@ final class ElementType
      */
     public static function filter(array $type, bool $client): array
     {
-        if (!isset($type['fieldset']['default']['fields'])) {
+        $fieldset = Typed::map($type['fieldset'] ?? null);
+        $default = Typed::map($fieldset['default'] ?? null);
+        if (!isset($default['fields'])) {
             return $type;
         }
+        $fields = Typed::map($type['fields'] ?? null);
 
         // For the pencil in the builder list (editor.js): no pencil where there is nothing to edit.
         $type[self::FIELDS] = array_keys(Content::fields($type));
-        $type[self::ITEMS] = array_filter(
-            $type['fields'] ?? [],
-            self::holdsElements(...),
-        ) !== [];
+        $type[self::ITEMS] = array_filter($fields, self::holdsElements(...)) !== [];
 
-        return $client ? self::clientType($type) : self::agencyType($type);
+        if ($client) {
+            return self::clientType($type, $fields);
+        }
+
+        return ['fields' => $fields + self::boxes(), 'fieldset' => ['default' => self::withBoxes($default)] + $fieldset] + $type;
     }
 
     /** The items of a grid, gallery…, or the layout inside a Sublayout: each has its own panel and its own release. */
@@ -39,65 +43,74 @@ final class ElementType
         return is_array($field) && in_array($field['type'] ?? '', ['content-items', 'builder-fragment'], true);
     }
 
-    /**
-     * @param array<string, mixed> $type
-     * @return array<string, mixed>
-     */
-    private static function agencyType(array $type): array
+    /** @return array<string, array<string, string>> */
+    private static function boxes(): array
     {
-        $type['fields'][LayoutMerger::MARK] = [
+        $boxes[LayoutMerger::MARK] = [
             'label' => 'Client Mode',
             'description' => 'Clients can change the texts, images, videos and links of this element and everything inside it.',
             'type' => 'checkbox',
             'text' => 'Client can edit',
         ];
         // editor.js shows it only inside something released.
-        $type['fields'][LayoutMerger::LOCK] = [
+        $boxes[LayoutMerger::LOCK] = [
             'description' => 'Clients cannot change this element or anything inside it, whatever else is ticked.',
             'type' => 'checkbox',
             'text' => 'Keep locked',
         ];
-        $boxes = [LayoutMerger::MARK, LayoutMerger::LOCK];
-        $tabs = &$type['fieldset']['default']['fields'];
-        foreach ($tabs as &$tab) {
-            if (is_array($tab) && ($tab['title'] ?? '') === 'Advanced' && is_array($tab['fields'] ?? null)) {
-                array_unshift($tab['fields'], ...$boxes);
 
-                return $type;
+        return $boxes;
+    }
+
+    /**
+     * On top of the tab "Advanced", or in a tab of their own.
+     *
+     * @param array<string, mixed> $default the element's panel
+     * @return array<string, mixed>
+     */
+    private static function withBoxes(array $default): array
+    {
+        $boxes = array_keys(self::boxes());
+        $tabs = (array) $default['fields'];
+        foreach ($tabs as $key => $tab) {
+            if (is_array($tab) && ($tab['title'] ?? '') === 'Advanced' && is_array($tab['fields'] ?? null)) {
+                $tab['fields'] = [...$boxes, ...$tab['fields']];
+                $tabs[$key] = $tab;
+
+                return ['fields' => $tabs] + $default;
             }
         }
-        unset($tab);
-        array_push($tabs, ...(($type['fieldset']['default']['type'] ?? '') === 'tabs'
-            ? [['title' => 'Client', 'fields' => $boxes]]
-            : $boxes));
+        array_push($tabs, ...(($default['type'] ?? '') === 'tabs' ? [['title' => 'Client', 'fields' => $boxes]] : $boxes));
 
-        return $type;
+        return ['fields' => $tabs] + $default;
     }
 
     /**
      * @param array<string, mixed> $type
+     * @param array<string, mixed> $all
      * @return array<string, mixed>
      */
-    private static function clientType(array $type): array
+    private static function clientType(array $type, array $all): array
     {
         $fields = [];
-        foreach ($type['fields'] as $name => $field) {
+        foreach ($all as $name => $field) {
             if (!is_array($field)) {
                 continue;
             }
+            $field = Typed::map($field);
             $items = self::holdsElements($field);
-            if (!$items && Content::kind((string) ($type['name'] ?? ''), (string) $name, $field) === null) {
+            if (!$items && Content::kind(Typed::string($type['name'] ?? ''), $name, $field) === null) {
                 continue;
             }
             // No "Dynamic" button: bound values are edited where the content lives.
             unset($field['source'], $field['buttons']);
             // Some texts have only a placeholder ("Hours"), which is gone once they are filled in.
-            $label = $field['label'] ?? $field['attrs']['placeholder'] ?? null;
+            $label = $field['label'] ?? Typed::map($field['attrs'] ?? null)['placeholder'] ?? null;
             if (!$items && is_string($label)) {
                 $field['label'] = $label;
             }
             if (!$items) {
-                $show = isset($field['show']) ? " && ({$field['show']})" : '';
+                $show = isset($field['show']) ? ' && (' . Typed::string($field['show']) . ')' : '';
                 $field['show'] = LayoutMerger::OPEN . ' && !' . LayoutMerger::BOUND . $name . $show;
                 // In its place, why it cannot be edited here.
                 $fields["_yoolab_client_bound_{$name}"] = array_intersect_key($field, ['label' => 1]) + [

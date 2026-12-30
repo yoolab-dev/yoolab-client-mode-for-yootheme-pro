@@ -59,10 +59,10 @@ final class Content
     public static function fields(array $type): array
     {
         $kinds = [];
-        foreach ($type['fields'] ?? [] as $name => $field) {
-            $kind = is_array($field) ? self::kind((string) ($type['name'] ?? ''), (string) $name, $field) : null;
+        foreach (Typed::map($type['fields'] ?? null) as $name => $field) {
+            $kind = is_array($field) ? self::kind(Typed::string($type['name'] ?? ''), $name, Typed::map($field)) : null;
             if ($kind !== null) {
-                $kinds[(string) $name] = $kind;
+                $kinds[$name] = $kind;
             }
         }
 

@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
 use ClientMode\Log;
 use ClientMode\Refusal;
 use YOOtheme\Builder\Wordpress\PostHelper;
@@ -32,8 +33,8 @@ final class ContentGuard
         if (!WordpressAudience::current()) {
             return $data;
         }
-        $id = ($data['post_type'] ?? '') === 'revision' ? (int) ($data['post_parent'] ?? 0) : (int) ($postarr['ID'] ?? 0);
-        $content = (string) wp_unslash((string) ($data['post_content'] ?? ''));
+        $id = ($data['post_type'] ?? '') === 'revision' ? Typed::int($data['post_parent'] ?? 0) : Typed::int($postarr['ID'] ?? 0);
+        $content = wp_unslash(Typed::string($data['post_content'] ?? ''));
         if ($id > 0 && $id === self::$saving) {
             if (self::onlyRebuilt($content)) {
                 return $data;
@@ -43,7 +44,7 @@ final class ContentGuard
             wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
         }
 
-        $stored = $id > 0 ? (string) get_post_field('post_content', $id, 'raw') : '';
+        $stored = $id > 0 ? Typed::string(get_post_field('post_content', $id, 'raw')) : '';
         if (PostHelper::matchContent($stored) !== null) {
             if ($content !== $stored) {
                 Log::write('WARN', 'content_refused', ['page' => $id, 'user' => get_current_user_id()]);
@@ -119,7 +120,7 @@ final class ContentGuard
         if ($post instanceof \WP_Error || !isset($post->post_content) || str_ends_with($request->get_route(), '/autosaves') || !WordpressAudience::current()) {
             return $post;
         }
-        $message = self::refusal((int) ($post->ID ?? 0), (string) $post->post_content);
+        $message = self::refusal(Typed::int($post->ID ?? 0), Typed::string($post->post_content));
 
         return $message === null ? $post : new \WP_Error('yoolab_client_mode', $message, ['status' => 403]);
     }
@@ -177,7 +178,7 @@ final class ContentGuard
      */
     private static function refusal(int $id, string $content): ?string
     {
-        $stored = $id > 0 ? PostHelper::matchContent((string) get_post_field('post_content', $id, 'raw')) : null;
+        $stored = $id > 0 ? PostHelper::matchContent(Typed::string(get_post_field('post_content', $id, 'raw'))) : null;
         $layout = PostHelper::matchContent($content);
 
         if (Refusal::sameLayout($layout, $stored)) {

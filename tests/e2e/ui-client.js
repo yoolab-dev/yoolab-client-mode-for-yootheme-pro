@@ -8,7 +8,8 @@ async page => {
   const results = [], errs = [], saves = [];
   const check = (name, pass, detail = '') => results.push(`${pass ? 'PASS' : 'FAIL'}  ${name}${pass ? '' : '  -> ' + String(detail).slice(0, 300)}`);
   // Joomla 6's admin stylesheet turns on view transitions; Chrome reports each one cut short, with this plugin off too.
-  const onError = e => { if (!/ViewTransition opt-in disabled/.test(String(e))) errs.push(`${page.url().slice(0, 90)} ${String(e.stack ?? e).slice(0, 200)}`); };
+  // Firefox reports YOOtheme's own request (its customizer.js uses AbortController, this plugin none) when we leave the page.
+  const onError = e => { if (!/ViewTransition opt-in disabled|AbortError: The operation was aborted/.test(String(e))) errs.push(`${page.url().slice(0, 90)} ${String(e.stack ?? e).slice(0, 200)}`); };
   const onResponse = r => { if (/(yootheme|[?&]p)=page(&|$)/.test(r.url())) saves.push(r.status()); };
   page.on('pageerror', onError); page.on('response', onResponse);
   page.on('dialog', d => d.accept().catch(() => {}));

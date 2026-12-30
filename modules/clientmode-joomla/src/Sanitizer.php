@@ -6,6 +6,7 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Typed;
 use ClientMode\Link;
 use ClientMode\Markup;
 use ClientMode\Value;
@@ -28,7 +29,7 @@ final class Sanitizer
     public static function sanitize(string $kind, string $value): string
     {
         return match ($kind) {
-            'html' => Markup::html((string) self::filter()->clean(Markup::prepare($value), 'html')),
+            'html' => Markup::html(Typed::string(self::filter()->clean(Markup::prepare($value), 'html'))),
             'image' => self::file($value, 'jpe?g|png|gif|webp|avif|svg'),
             'video' => Value::embed($value) ?: self::file($value, 'mp4|m4v|ogv|webm'),
             'date' => Value::date($value),

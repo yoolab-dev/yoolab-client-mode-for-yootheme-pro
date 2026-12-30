@@ -12,11 +12,12 @@ namespace Joomla\Database {
     }
     interface DatabaseInterface
     {
-        public function getQuery(bool $new = false): DatabaseQuery;
+        public function createQuery(): DatabaseQuery;
         /** @param string|DatabaseQuery $query */
         public function setQuery($query): static;
         /** @return (\stdClass&object{id: int|string, created_by: int|string, introtext: string, fulltext: string})|null */
         public function loadObject(): ?object;
+        public function loadResult(): mixed;
         /** @return list<\stdClass> */
         public function loadObjectList(): array;
         /**
@@ -54,7 +55,6 @@ namespace Joomla\DI {
 }
 
 namespace Joomla\Event {
-    interface DispatcherInterface {}
     interface SubscriberInterface
     {
         /** @return array<string, mixed> */
@@ -217,7 +217,7 @@ namespace Joomla\CMS\Plugin {
     {
         public \Joomla\Registry\Registry $params;
         /** @param array<string, mixed> $config */
-        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function __construct(array $config = []) {}
         public function setApplication(\Joomla\CMS\Application\CMSApplication $application): void {}
     }
 }

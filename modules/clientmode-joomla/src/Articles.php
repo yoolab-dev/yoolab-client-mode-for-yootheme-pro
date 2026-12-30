@@ -19,7 +19,7 @@ final class Articles
             return null;
         }
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName(['id', 'created_by', 'introtext', 'fulltext']))
             ->from($db->quoteName('#__content'))
             ->where($db->quoteName('id') . ' = :id')

@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace ClientMode\Listener;
 
 use ClientMode\Audience;
+use ClientMode\Guard;
 use YOOtheme\Config;
 use YOOtheme\Metadata;
 use YOOtheme\Path;
 use YOOtheme\Translator;
 
-/** `customizer.init`: the pencil icon for everybody; for a client also the styles that hide what the server refuses. */
+/** `customizer.init`: the pencil icon for everybody; for a client also the styles that hide what the server refuses. Comfort only. */
 final class EditorAssets
 {
     public function __construct(
@@ -21,6 +22,11 @@ final class EditorAssets
     ) {}
 
     public function handle(): void
+    {
+        Guard::run('editor', $this->editor(...));
+    }
+
+    private function editor(): void
     {
         $client = $this->audience->isClient();
         $this->config->set('customizer.clientmode', ['client' => $client]);
@@ -36,6 +42,11 @@ final class EditorAssets
 
     /** `theme.head`: YOOtheme draws the buttons of an element in the preview, a page of its own, inside that page. */
     public function preview(): void
+    {
+        Guard::run('preview', $this->previewStyle(...));
+    }
+
+    private function previewStyle(): void
     {
         if ($this->config->get('app.isCustomizer') && $this->audience->isClient()) {
             $css = Path::get('../../assets/preview.css', __DIR__);

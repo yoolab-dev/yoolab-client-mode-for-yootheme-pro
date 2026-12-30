@@ -20,7 +20,7 @@ final readonly class PageRequest
         if (!is_object($page) || !is_numeric($page->id ?? null) || (int) $page->id < 1) {
             return null;
         }
-        $hash = $page->collision->contentHash ?? '';
+        $hash = Typed::map($page->collision ?? null)['contentHash'] ?? '';
 
         return new self((int) $page->id, $page->content ?? null, is_string($hash) ? $hash : '', $overwrite === true);
     }

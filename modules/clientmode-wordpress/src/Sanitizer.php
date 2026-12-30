@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
 use ClientMode\Link;
 use ClientMode\Markup;
 use ClientMode\Value;
@@ -61,7 +62,7 @@ final class Sanitizer
         if ($value === '') {
             return '';
         }
-        $uploads = trim((string) wp_parse_url(wp_get_upload_dir()['baseurl'], PHP_URL_PATH), '/');
+        $uploads = trim(Typed::string(wp_parse_url(wp_get_upload_dir()['baseurl'], PHP_URL_PATH)), '/');
         $path = ltrim($value, '/');
 
         return str_starts_with($path, "{$uploads}/")

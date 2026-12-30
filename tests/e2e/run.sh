@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # End-to-end suite on the lab (tests/e2e/lab/setup.sh first): installs the built zip, then runs the server checks
-# (attack.py) and the browser flows (ui-client.js, ui-agency.js, ui-visitor.js).
+# (attack.py), the injected faults (faults.py) and the browser flows (ui-client.js, ui-agency.js, ui-visitor.js).
 #
 # Usage: tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54 ...]   (default: all three)
 #   Needs `bin/build.sh all 0.0.0-dev`. PW=<playwright-cli>, SHOTS=<directory for screenshots>.
+#   FAULTS=0 skips the injected faults: they do not depend on the browser and take the longest.
 #   VERSION=<x.y.z> tests the zips of a release instead.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,11 +18,11 @@ pw="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 shots="${SHOTS:-$(mktemp -d)}"
 slug=yoolab-client-mode-for-yootheme-pro
 version="${VERSION:-0.0.0-dev}"
-session=clientmode-e2e
+session="clientmode-e2e-${targets[0]}" # one browser per run, so the sites can be tested side by side
 failed=0
 
-dc() { docker compose -f "$here/lab/docker-compose.yml" "$@"; }
-wp() { dc --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
+dc() { "$here/lab/compose.sh" "$@"; }
+wp() { dc run --rm -T wp-cli wp "$@" 2>/dev/null; }
 seed() { # <target> [arguments]
     local target="$1"
     shift
@@ -62,14 +63,15 @@ if ((ui)); then
 fi
 for target in "${targets[@]}"; do
     case "$target" in
-        wordpress) port=8680 ;;
-        joomla) port=8690 ;;
-        joomla54) port=8691 ;;
+        wordpress) port=8850 ;;
+        joomla) port=8851 ;;
+        joomla54) port=8852 ;;
         *) echo "e2e: unknown target '$target' (wordpress|joomla|joomla54)" >&2; exit 2 ;;
     esac
     install_plugin "$target"
     echo "== $target, server"
     python3 "$here/attack.py" "$target" || failed=1
+    ((${FAULTS:-1} == 0)) || python3 "$here/faults.py" "$target" || failed=1
     if ((ui)); then browser "$target" "$port"; fi
 done
 echo "screenshots: $shots"

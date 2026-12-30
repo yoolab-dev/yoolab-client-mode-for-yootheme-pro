@@ -6,6 +6,7 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Typed;
 use ClientMode\Log;
 use ClientMode\Refusal;
 use Joomla\CMS\Factory;
@@ -61,9 +62,9 @@ final class ContentGuard
         Log::write('WARN', $event, ['page' => $id, 'user' => (int) $app->getIdentity()?->id]);
 
         // Joomla's form and API turn an exception into their own error message; these two tasks do not catch it.
-        if (preg_match('/(^|\.)(loadhistory|batch)$/', (string) $app->getInput()->get('task')) === 1) {
+        if (preg_match('/(^|\.)(loadhistory|batch)$/', Typed::string($app->getInput()->get('task'))) === 1) {
             $app->enqueueMessage($message, 'error');
-            $referer = $app->getInput()->server->get('HTTP_REFERER', '', 'string');
+            $referer = Typed::string($app->getInput()->server->get('HTTP_REFERER', '', 'string'));
             $app->redirect($referer !== '' && Uri::isInternal($referer) ? $referer : 'index.php');
         }
 

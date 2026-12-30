@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
 from yt import customizer_data  # noqa: E402
 
-COMPOSE = ["docker", "compose", "-f", str(Path(__file__).parent / "lab/docker-compose.yml")]
+COMPOSE = [str(Path(__file__).parent / "lab/compose.sh")]
 TARGET = (sys.argv[1:] or ["wordpress"])[0]
 JOOMLA = TARGET != "wordpress"
 Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
@@ -35,7 +35,7 @@ def check(name, ok, detail=""):
 
 def wp(*args):
     out = subprocess.run(
-        [*COMPOSE, "--profile", "tools", "run", "--rm", "-T", "wp-cli", "wp", *args],
+        [*COMPOSE, "run", "--rm", "-T", "wp-cli", "wp", *args],
         capture_output=True, text=True, check=True,
     )
     return out.stdout

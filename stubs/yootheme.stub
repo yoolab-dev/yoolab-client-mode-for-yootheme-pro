@@ -39,6 +39,11 @@ interface Metadata
     public function set(string $name, $value): mixed;
 }
 
+class Event
+{
+    public static function on(string $event, callable $listener, int $priority = 0): void {}
+}
+
 class Path
 {
     public static function get(string $path, ?string $base = null): string {}

@@ -6,6 +6,7 @@ namespace ClientMode\Wordpress;
 
 defined('ABSPATH') || exit;
 
+use ClientMode\Typed;
 use ClientMode\Access;
 use ClientMode\LayoutGuard;
 use ClientMode\PageRequest;
@@ -30,6 +31,7 @@ final class RouteGuard
      * No class-typed parameter: YOOtheme would resolve it from its container instead of passing the request.
      *
      * @param Request $request
+     * @param callable(Request): Response $next
      */
     public function handle($request, callable $next): Response
     {
@@ -66,7 +68,7 @@ final class RouteGuard
         $pages = json_decode((string) $response->getBody(), true);
         $pages = array_filter(
             is_array($pages) ? $pages : [],
-            static fn(mixed $page): bool => is_array($page) && Entry::editable((int) ($page['id'] ?? 0)),
+            static fn(mixed $page): bool => is_array($page) && Entry::editable(Typed::int($page['id'] ?? 0)),
         );
 
         return $this->response->withJson(array_values($pages));
@@ -82,7 +84,7 @@ final class RouteGuard
         $request->abortIf(!current_user_can('edit_post', $page->id), 403, 'Insufficient User Rights.');
         // YOOtheme publishes whatever it saves; a client without publishing rights must not get around that.
         $request->abortIf(
-            $post->post_status === 'publish' && !current_user_can(get_post_type_object($post->post_type)->cap->publish_posts ?? 'do_not_allow'),
+            $post->post_status === 'publish' && !current_user_can(Typed::string(get_post_type_object($post->post_type)->cap->publish_posts ?? '') ?: 'do_not_allow'),
             403,
             'Insufficient User Rights.',
         );

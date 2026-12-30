@@ -6,6 +6,8 @@ namespace ClientMode\Joomla;
 
 defined('_JEXEC') or exit;
 
+use ClientMode\Typed;
+use ClientMode\Guard;
 use Joomla\CMS\Event\Model\PrepareDataEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
@@ -27,6 +29,12 @@ final class Entry
      */
     public static function quickIcon(string $context): array
     {
+        return Guard::run('quick icon', static fn(): array => self::icons($context), []);
+    }
+
+    /** @return list<array<string, string>> */
+    private static function icons(string $context): array
+    {
         $style = $context === 'mod_quickicon' && JoomlaAudience::current() ? self::templateStyle() : null;
 
         return $style === null ? [] : [[
@@ -45,11 +53,17 @@ final class Entry
      */
     public static function articleForm($event): void
     {
+        Guard::run('article form', static fn() => self::button($event));
+    }
+
+    /** @param PrepareDataEvent $event */
+    private static function button($event): void
+    {
         if ($event->getContext() !== 'com_content.article' || !JoomlaAudience::current()) {
             return;
         }
         $data = (object) $event->getData();
-        $article = Articles::stored((int) ($data->id ?? 0));
+        $article = Articles::stored(Typed::int($data->id ?? 0));
         $user = Factory::getApplication()->getIdentity();
         $style = self::templateStyle();
         $values = [];
@@ -73,14 +87,14 @@ final class Entry
     private static function templateStyle(): ?int
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName(['id', 'params']))
             ->from($db->quoteName('#__template_styles'))
             ->where($db->quoteName('client_id') . ' = 0')
             ->order($db->quoteName('home') . ' DESC');
         foreach ($db->setQuery($query)->loadObjectList() as $style) {
             if ((new Registry($style->params))->get('yootheme')) {
-                return (int) $style->id;
+                return Typed::int($style->id);
             }
         }
 

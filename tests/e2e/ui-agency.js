@@ -10,7 +10,8 @@ async page => {
   const results = [], errs = [];
   const check = (name, pass, detail = '') => results.push(`${pass ? 'PASS' : 'FAIL'}  ${name}${pass ? '' : '  -> ' + String(detail).slice(0, 300)}`);
   // Joomla's code editor (CodeMirror) causes this notice in WebKit; browsers go on after it. This plugin observes no sizes.
-  const onError = e => { if (!/ResizeObserver loop completed/.test(String(e))) errs.push(String(e).slice(0, 200)); }; page.on('pageerror', onError);
+  // AbortError: YOOtheme's own request, cut off when we leave the page (see ui-client.js).
+  const onError = e => { if (!/ResizeObserver loop completed|AbortError: The operation was aborted/.test(String(e))) errs.push(String(e).slice(0, 200)); }; page.on('pageerror', onError);
   page.on('dialog', d => d.accept().catch(() => {}));
   const wait = ms => page.waitForTimeout(ms);
   await page.context().clearCookies();
