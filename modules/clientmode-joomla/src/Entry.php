@@ -87,7 +87,7 @@ final class Entry
     private static function templateStyle(): ?int
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName(['id', 'params']))
             ->from($db->quoteName('#__template_styles'))
             ->where($db->quoteName('client_id') . ' = 0')

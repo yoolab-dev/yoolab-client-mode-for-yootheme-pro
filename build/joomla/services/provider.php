@@ -14,7 +14,6 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
-use Joomla\Event\DispatcherInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use Joomla\Plugin\System\ClientMode\Extension\ClientMode;
@@ -28,7 +27,6 @@ return new class () implements ServiceProviderInterface {
     public function register(Container $container): void
     {
         $container->set(PluginInterface::class, static function (Container $container): PluginInterface {
-            $dispatcher = $container->get(DispatcherInterface::class);
             $config = [];
             foreach ((array) PluginHelper::getPlugin('system', 'clientmode') as $name => $value) {
                 $config[(string) $name] = $value;
@@ -37,9 +35,9 @@ return new class () implements ServiceProviderInterface {
             $lock = static fn(\Throwable $e) => self::lock($e, $config);
             $guard = static fn(mixed $table) => self::guard($table, $config);
             try {
-                $plugin = new ClientMode($dispatcher, $config, $lock, $guard);
+                $plugin = new ClientMode($config, $lock, $guard);
             } catch (\Throwable $e) { // its file is missing or cut short
-                $plugin = self::locked($dispatcher, $config, $lock, $guard, $e);
+                $plugin = self::locked($config, $lock, $guard, $e);
             }
             $plugin->setApplication(Factory::getApplication());
 
@@ -82,7 +80,7 @@ return new class () implements ServiceProviderInterface {
         }
         $id = (int) $table->id;
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('fulltext'))
             ->from($db->quoteName('#__content'))
             ->where($db->quoteName('id') . ' = :id')
@@ -117,9 +115,9 @@ return new class () implements ServiceProviderInterface {
      * @param \Closure(\Throwable): void $lock
      * @param \Closure(mixed): void $guard
      */
-    private static function locked(DispatcherInterface $dispatcher, array $config, \Closure $lock, \Closure $guard, \Throwable $e): CMSPlugin
+    private static function locked(array $config, \Closure $lock, \Closure $guard, \Throwable $e): CMSPlugin
     {
-        $plugin = new class ($dispatcher, $config) extends CMSPlugin implements SubscriberInterface {
+        $plugin = new class ($config) extends CMSPlugin implements SubscriberInterface {
             public ?\Closure $lock = null;
             public ?\Closure $guard = null;
 

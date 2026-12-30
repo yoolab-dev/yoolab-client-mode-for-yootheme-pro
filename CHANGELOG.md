@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Changed
 
+- **WordPress 6.7 or newer is required** (it was 6.4).
 - **PHP 8.4 or newer is now required** (it was 8.3). A site on PHP 8.3 keeps the version it has and gets no further
   updates: raise PHP first. Neither CMS installs this version on an older PHP.
 - **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
@@ -26,6 +27,8 @@ All notable changes to this project are documented here. Versions follow [Semant
   Visitors and the agency go on as usual, and administrators of WordPress see a notice.
 - **A fault in the plugin no longer takes a page or the agency's builder down.** The PHP error log gets one line that names
   the fault. Running out of memory or time cannot be caught this way.
+- WordPress networks (multisite): uninstalling takes the client permission away on every site, not only on the main one.
+- **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
 
 ## [0.2.1] - 2026-12-29
 
