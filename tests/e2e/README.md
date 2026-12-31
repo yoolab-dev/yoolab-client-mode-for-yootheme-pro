@@ -4,6 +4,7 @@ They run against real WordPress and Joomla sites with YOOtheme Pro, so they are 
 its zips are read from `../yootheme/`, never committed.
 
 ```bash
+npm ci                                          # once: axe-core, for the browser suite only
 bin/build.sh all 0.0.0-dev                      # the tests install the built zips
 tests/e2e/lab/setup.sh                          # start and prepare the five sites
 tests/e2e/run.sh [--no-ui] [site ...]           # without a name all five, at the same time
@@ -28,11 +29,25 @@ when PHP says anything about this plugin (`silent` in `lib.sh`); what it says ab
   on, a client gets nothing that was not released.
 - `ui-client.js` and `ui-agency.js` drive a real browser through `playwright-cli` (variable `PW`). `ui-visitor.js` opens a page
   that a hostile client filled in: no script may run, in the page, its lightbox or a list of articles. `SHOTS=<dir>` keeps the screenshots.
+- `a11y.e2e.js` looks at what the plugin shows with the Tab key and with axe-core, on a desktop and on a phone. It runs with
+  the plugin off first: what is wrong there is YOOtheme's, the theme's or the content's, and is printed as a note. With the
+  plugin on, the page of a visitor and the builder of the agency must add nothing to that and keep the order of the Tab key
+  (the agency's signs are stops in between: they have a tooltip, like YOOtheme's own icons); the builder of a client must add
+  nothing either, and Tab must reach nothing that YOOtheme's builder does not have or show. Then the keyboard alone releases
+  an element, edits it as a client, opens a locked one, and gets to every link and checkbox the plugin puts on the CMS's own
+  screens. `A11Y=only` runs this part alone, `A11Y=0` leaves it out.
 - `seed-*.php` recreate the test page and users before every part.
+- `works.py <site> prepare` and `works.py <site> address` serve a load test: the test page and users again, and the two pages it
+  asks for. They stop with a message on a site where the plugin is not installed, because such a test would compare a page
+  with itself.
+
+**A void run.** Chrome gives up every request that still waits for a connection when a network address appears or disappears on
+the machine, and one does whenever a container starts or stops. A flow that lost a request to the lab this way proves nothing:
+`run.sh` says `void, run again` and repeats that flow, three times at most. No other failure is repeated.
 
 Firefox and WebKit run the browser flows through the stand-in for `playwright-cli` of the skill `yootheme-plugin-repo`
 (`BROWSER=firefox PW=<skill>/scripts/browser-cli.sh tests/e2e/run.sh`); the server checks and the faults need no browser and
 run with Chrome only.
 
-Not covered: uploading a file in the media picker, elements of other plugins, multisite, multilingual sites, Joomla's front-end
-article form, Safari itself (WebKit is its engine).
+Not covered: a screen reader (axe-core finds only what a program can find), uploading a file in the media picker, elements of
+other plugins, multisite, multilingual sites, Joomla's front-end article form, Safari itself (WebKit is its engine).

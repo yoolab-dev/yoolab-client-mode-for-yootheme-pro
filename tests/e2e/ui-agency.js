@@ -16,7 +16,12 @@ async page => {
   const wait = ms => page.waitForTimeout(ms);
   await page.context().clearCookies();
   await page.goto(base + login.url);
-  await page.fill(login.user, 'admin'); await page.fill(login.pass, 'yootheme-local-123');
+  // WordPress puts the focus into the user field a moment after its login page was read. A fill that is under way then types
+  // into that field, and the form goes without a password. So: fill until both fields hold their text.
+  for (let filled = false, tries = 0; !filled && tries < 5; tries++) {
+    await page.fill(login.user, 'admin'); await page.fill(login.pass, 'yootheme-local-123');
+    filled = await page.evaluate(([user, name, pass, text]) => document.querySelector(user).value === name && document.querySelector(pass).value === text, [login.user, 'admin', login.pass, 'yootheme-local-123']);
+  }
   await Promise.all([page.waitForNavigation(), page.click(login.send)]);
   await page.goto(base + customizer);
   await wait(5000);
