@@ -3,6 +3,8 @@
 Your client opens the YOOtheme Pro builder and can change only the texts, images and links you released. The layout,
 the styles and every other setting stay with you. For WordPress and Joomla, open source (MIT).
 
+**Website:** [yoolab.dev/plugins/client-mode](https://yoolab.dev/plugins/client-mode/) · **Guide:** [yoolab.dev/docs/client-mode](https://yoolab.dev/docs/client-mode/)
+
 **Status:** early (0.x), tested on real sites. Install the zip for your CMS from the
 [latest release](https://github.com/yoolab-dev/yoolab-client-mode-for-yootheme-pro/releases/latest).
 
