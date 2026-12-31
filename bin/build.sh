@@ -100,8 +100,9 @@ sbom() {
     echo "build: $dist/$slug-$1-$version.cdx.json"
 }
 
-# update_xml: the feed the manifest's <updateservers> points to. Minimums match build/joomla/script.php,
-# which also checks the patch versions (5.4.12 / 6.2.2) that the feed cannot express.
+# update_xml: the feed the manifest's <updateservers> points to. <targetplatform> is a pattern for the start of the site's
+# version: it names the lines Joomla still maintains, 5.4 and 6 from 6.2 on, and no other. The exact patch of each line
+# (5.4.12 / 6.2.2) is the installer's check (build/joomla/script.php).
 # The last security release (bin/last-security-release.xml, if there was one) stays listed after this one: Joomla then marks
 # the update as a security fix for sites that skipped it, and still offers it to a site whose PHP is too old for this one.
 update_xml() {
@@ -124,7 +125,7 @@ update_xml() {
             <downloadurl type="full" format="zip">$repo/releases/download/v$version/$zip</downloadurl>
         </downloads>
         <sha512>$sha</sha512>
-        <targetplatform name="joomla" version="(5\.4|6\.\d)"/>
+        <targetplatform name="joomla" version="(5\.4|6\.[2-9])\."/>
         <php_minimum>$(header 'Requires PHP')</php_minimum>
         <security>$severity</security>
     </update>
