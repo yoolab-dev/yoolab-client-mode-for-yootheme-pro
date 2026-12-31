@@ -18,7 +18,7 @@ ui="${UI:-1}"
 if [[ "${1:-}" == --no-ui ]]; then ui=0; shift; fi
 targets=("$@")
 ((${#targets[@]})) || targets=("${all_sites[@]}")
-pw="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
+pw="${PW:-playwright-cli}"
 shots="${SHOTS:-$(mktemp -d)}"
 version="${VERSION:-0.0.0-dev}"
 for target in "${targets[@]}"; do
