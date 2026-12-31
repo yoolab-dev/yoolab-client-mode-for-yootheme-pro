@@ -115,8 +115,13 @@ class JoomlaSession(Session):
         return self.request("/api/index.php/v1/" + path, None if data is None else json.dumps(data).encode(), headers, method)
 
 
-class Joomla54Session(JoomlaSession):
-    BASE = "http://localhost:8852"
+BASES = {"wordpress": 8850, "joomla": 8851, "joomla54": 8852, "wordpress-php86": 8853, "joomla-php85": 8854}  # the lab's sites
+
+
+def session_for(target):
+    """The session class of one lab site: a name that starts with "wordpress" is a WordPress site, any other a Joomla site."""
+    kind = Session if target.startswith("wordpress") else JoomlaSession
+    return type(kind.__name__, (kind,), {"BASE": f"http://localhost:{BASES[target]}"})
 
 
 def form_token(html):

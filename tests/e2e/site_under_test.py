@@ -10,7 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 TARGET = (sys.argv[1:] or ["wordpress"])[0]
-JOOMLA = TARGET != "wordpress"
+JOOMLA = not TARGET.startswith("wordpress")  # a name that starts with "wordpress" is a WordPress site, any other a Joomla site
+DATABASE = {"wordpress": "wordpress", "wordpress-php86": "wordpress86", "joomla": "joomla6", "joomla54": "joomla54", "joomla-php85": "joomla85"}.get(TARGET)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
 
 
@@ -36,7 +37,8 @@ def shell(script, *args):
 
 
 def wp(*args):
-    return inside("wp", *args, service="wp-cli")
+    """Each WordPress site has a wp-cli of its own: wp-cli, wp-cli-php86."""
+    return inside("wp", *args, service="wp-cli" + TARGET.removeprefix("wordpress"))
 
 
 def seed(*args):

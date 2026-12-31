@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One client's visit: a released text is saved, another one is not. Exit 0 = Client Mode does its work.
 
-Usage: python3 tests/e2e/works.py <wordpress|joomla|joomla54> <id of the page> [id of the template style]
+Usage: python3 tests/e2e/works.py <a site of the lab> <id of the page> [id of the template style]
 """
 
 import sys
@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
 
 target, page_id, yt.STYLE = sys.argv[1], sys.argv[2], (sys.argv[3:] or ["0"])[0]
-address = "/client-page/" if target == "wordpress" else f"/index.php?option=com_content&view=article&id={page_id}"
-client = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[target]("client")
+address = "/client-page/" if target.startswith("wordpress") else f"/index.php?option=com_content&view=article&id={page_id}"
+client = yt.session_for(target)("client")
 client.open_customizer()
 page = yt.customizer_data(client.preview(address, {"config": []})[1]).get("page")
 if not page:

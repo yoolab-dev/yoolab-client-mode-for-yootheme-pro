@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Server-side checks: every request goes straight to the server, no editor UI.
 
-Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54] [plant]. Resets the
+Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [a site of the lab] [plant]. Resets the
 page before each group. "plant" only leaves a client's hostile values on the page, for the browser (ui-visitor.js). The first groups are the same for both CMSs; the last ones cover what only that CMS has.
 """
 
@@ -21,7 +21,7 @@ import yt  # noqa: E402
 from site_under_test import JOOMLA, TARGET, log_mark, php_log, seed, wp  # noqa: E402
 from yt import customizer_data  # noqa: E402
 
-Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+Session = yt.session_for(TARGET)
 results = []
 
 

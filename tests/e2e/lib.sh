@@ -1,17 +1,21 @@
 # shellcheck shell=bash disable=SC2034,SC2016
-# Shared by run.sh, upgrade.sh and stress.sh. Start the lab first: tests/e2e/lab/setup.sh
+# Shared by run.sh and upgrade.sh. Start the lab first: tests/e2e/lab/setup.sh
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 slug=yoolab-client-mode-for-yootheme-pro
 lab=clientmode-hardening-lab # the containers are named after it
-declare -A base=([wordpress]=http://localhost:8850 [joomla]=http://localhost:8851 [joomla54]=http://localhost:8852)
-declare -A database=([wordpress]=wordpress [joomla]=joomla6 [joomla54]=joomla54)
+# A name that starts with "wordpress" is a WordPress site, any other a Joomla site. The last two run the newest PHP.
+all_sites=(wordpress joomla joomla54 wordpress-php86 joomla-php85)
+declare -A base=([wordpress]=http://localhost:8850 [joomla]=http://localhost:8851 [joomla54]=http://localhost:8852
+    [wordpress-php86]=http://localhost:8853 [joomla-php85]=http://localhost:8854)
+declare -A database=([wordpress]=wordpress [joomla]=joomla6 [joomla54]=joomla54 [wordpress-php86]=wordpress86 [joomla-php85]=joomla85)
 failed=0
 passed=0
 
 compose() { "$here/lab/compose.sh" "$@"; }
-wp() { compose exec -T wp-cli wp "$@" 2>/dev/null; }
-prefix() { if [[ "$1" == wordpress ]]; then echo wp_; else compose exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;'; fi; }
+wp_on() { compose exec -T "wp-cli${1#wordpress}" wp "${@:2}" 2>/dev/null; } # <site> <arguments>; each WordPress site has a wp-cli of its own
+kind() { [[ "$1" == wordpress* ]] && echo wordpress || echo joomla; } # <site>: which package it takes
+prefix() { if [[ "$1" == wordpress* ]]; then echo wp_; else compose exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;'; fi; }
 sql() { compose exec -T db mariadb -uroot -plab-local "${database[$1]}" -N <<<"${2//#__/$(prefix "$1")}"; } # <site> <statement>; #__ is the site's prefix
 check() { # <name> <command...>: one line per check
     local name="$1"
@@ -21,24 +25,35 @@ check() { # <name> <command...>: one line per check
 has() { [[ "$1" == *"$2"* ]]; }
 lacks() { [[ "$1" != *"$2"* ]]; }
 finish() { echo "checks: $passed passed, $([[ $failed == 0 ]] && echo "none failed" || echo "with failures")"; exit "$failed"; }
-seed() { if [[ "$1" == wordpress ]]; then wp eval-file /tests/seed-wordpress.php; else compose exec -T "$1" php /tests/seed-joomla.php; fi >/dev/null; } # <site>: users, their groups, the test page
-install_zip() { # <site> <zip on this machine>, through the CMS's own installer
-    if [[ "$1" == wordpress ]]; then
-        compose cp "$2" wordpress:/var/www/html/plugin-test.zip >/dev/null 2>&1
-        wp plugin install /var/www/html/plugin-test.zip --force --activate >/dev/null
-        compose exec -T wordpress rm -f plugin-test.zip
+seed() { # <site> [arguments]: users, their groups, the test page; prints what the script reports
+    if [[ "$1" == wordpress* ]]; then wp_on "$1" eval-file /tests/seed-wordpress.php; else compose exec -T "$1" php /tests/seed-joomla.php "${@:2}"; fi
+}
+install_zip() { # <site> <zip on this machine>, through the CMS's own installer; $said is what the installer answered
+    said=
+    if [[ "$1" == wordpress* ]]; then
+        compose cp "$2" "$1:/var/www/html/plugin-test.zip" >/dev/null 2>&1
+        said="$(compose exec -T "wp-cli${1#wordpress}" wp plugin install /var/www/html/plugin-test.zip --force --activate 2>&1)"
+        compose exec -T "$1" rm -f plugin-test.zip
     else
         compose cp "$2" "$1:/var/www/html/tmp/plugin.zip" >/dev/null 2>&1
         compose exec -T "$1" chown -R www-data: tmp
-        compose exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/plugin.zip -n >/dev/null
+        said="$(compose exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/plugin.zip -n 2>&1)"
     fi
 }
 switch() { # <site> <on|off>; Joomla in the database, because 5.4 has no extension:enable command
-    if [[ "$1" == wordpress ]]; then
-        wp plugin "$([[ $2 == on ]] && echo activate || echo deactivate)" "$slug" >/dev/null || true
+    if [[ "$1" == wordpress* ]]; then
+        wp_on "$1" plugin "$([[ $2 == on ]] && echo activate || echo deactivate)" "$slug" >/dev/null || true
     else
         sql "$1" "UPDATE #__extensions SET enabled = $([[ $2 == on ]] && echo 1 || echo 0) WHERE element = 'clientmode' AND folder = 'system'"
         compose exec -T "$1" sh -c 'rm -rf cache/com_plugins administrator/cache/com_plugins'
+    fi
+}
+runs() { # <site>: the versions under test, for the record of a run
+    if [[ "$1" == wordpress* ]]; then
+        echo "$1: WordPress $(wp_on "$1" core version), YOOtheme Pro $(wp_on "$1" theme get yootheme --field=version), PHP $(compose exec -T "$1" php -r 'echo PHP_VERSION;')"
+    else
+        compose exec -T "$1" php -r 'define("_JEXEC", 1); require "libraries/src/Version.php";
+            echo $argv[1], ": Joomla ", (new Joomla\CMS\Version())->getShortVersion(), ", YOOtheme Pro ", simplexml_load_file("templates/yootheme/templateDetails.xml")->version, ", PHP ", PHP_VERSION, "\n";' "$1"
     fi
 }
 side_by_side() { # <script> <site...>: the script for each site, all at the same time; the output comes site by site
@@ -77,11 +92,29 @@ log_since() { # <site> <that line>: what the web server and PHP logged after it.
     for _ in $(seq 200); do
         if text="$(docker logs --since "${from%%-*}" "$lab-$1-1" 2>&1 | between "$2" "$end")"; then
             echo "$text"
-            [[ "$1" != wordpress ]] || docker exec "$lab-wordpress-1" cat wp-content/debug.log | between "$2" "$end"
+            [[ "$1" != wordpress* ]] || docker exec "$lab-$1-1" cat wp-content/debug.log | between "$2" "$end"
             return
         fi
         sleep 0.05
     done
     echo "FAIL $1: the log does not show the lines written into it" >&2
     return 1
+}
+silent() { # <site> <when> <a line of log_mark>: since then PHP reported nothing about this plugin (its files, its name), and the plugin no fault of its own.
+    # What PHP says about other code is printed as a note. The WordPress sites and the two on the newest PHP report
+    # everything; the Joomla sites on PHP 8.4 keep their image's list, without notices and deprecations.
+    local logged said ours faults
+    logged="$(log_since "$1" "$3")" || { failed=1; return; }
+    said="$({ grep -oE 'PHP (Deprecated|Notice|Warning|Fatal error|Parse error|Recoverable fatal error):.*' || true; } <<<"$logged" | sed -E 's/, referer: .*//' | sort | uniq -c | sort -rn)"
+    ours="$({ grep -iE 'client.?mode' || true; } <<<"$said")"
+    faults="$({ grep -E 'clientmode \{"event":"failed"' || true; } <<<"$logged" | sed -E 's/^.*(clientmode \{)/\1/; s/, referer: .*//' | sort | uniq -c | sort -rn)"
+    { grep -viE 'client.?mode' || true; } <<<"$said" | sed -E "/^\$/d; s/^ *([0-9]+) /note $1 $2, PHP about other code, \\1 times: /" | cut -c1-400
+    quiet "$1 $2: PHP reports nothing about the plugin" "$ours"
+    quiet "$1 $2: the plugin logs no fault of its own" "$faults"
+}
+quiet() { # <name> <lines counted by uniq -c>: a check that says so when it passes too, as the other parts of the suite do
+    if [[ -z "$2" ]]; then passed=$((passed + 1)); echo "PASS  $1"; return; fi
+    echo "FAIL  $1"
+    failed=1
+    sed -E 's/^ *([0-9]+) /    \1 times: /' <<<"$2" | cut -c1-600
 }

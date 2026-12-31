@@ -3,7 +3,7 @@
 halfway does, and some of its functions throw. Every time: visitors get the page, the agency can edit, and a client
 cannot store or read anything the agency did not release. All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|all>   (all: at the same time)
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all>   (all: at the same time)
   After run.sh, which installs the plugin and the users.
 """
 
@@ -16,13 +16,13 @@ import sys
 from pathlib import Path
 
 if sys.argv[1:2] == ["all"]:
-    sites = [subprocess.Popen([sys.executable, __file__, target]) for target in ("wordpress", "joomla", "joomla54")]
+    sites = [subprocess.Popen([sys.executable, __file__, target]) for target in ("wordpress", "joomla", "joomla54", "wordpress-php86", "joomla-php85")]
     signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
     sys.exit(max(abs(one.wait()) for one in sites))
 
 sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
-from site_under_test import JOOMLA, TARGET, inside, log_mark, look_at_files, php_log, seed, shell  # noqa: E402
+from site_under_test import DATABASE, JOOMLA, TARGET, inside, log_mark, look_at_files, php_log, seed, shell  # noqa: E402
 
 SLUG = "yoolab-client-mode-for-yootheme-pro"
 PLUGIN = "plugins/system/clientmode" if JOOMLA else f"wp-content/plugins/{SLUG}"
@@ -42,7 +42,7 @@ def check(name, ok, detail=""):
 def stored():
     if JOOMLA:
         return json.loads(seed("state"))["fulltext"]
-    return inside("mariadb", "-uroot", "-plab-local", "wordpress", "-N", "--raw", "-e", f"SELECT post_content FROM wp_posts WHERE ID = {PID}", service="db").strip()
+    return inside("mariadb", "-uroot", "-plab-local", DATABASE, "-N", "--raw", "-e", f"SELECT post_content FROM wp_posts WHERE ID = {PID}", service="db").strip()
 
 
 def texts(node, found=None):
@@ -126,7 +126,7 @@ def side_door(name, before):
 
 PID = int(seed().strip().splitlines()[-1])
 PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
-Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+Session = yt.session_for(TARGET)
 if JOOMLA:
     yt.STYLE = int(seed("style"))
 repair()
