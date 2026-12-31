@@ -9,6 +9,7 @@ defined('_JEXEC') or exit;
 use ClientMode\Audience;
 use Joomla\CMS\Factory;
 use Joomla\CMS\User\User;
+use Joomla\CMS\User\UserFactoryInterface;
 
 /**
  * A client belongs to a group chosen in the plugin options and may not administer the templates.
@@ -40,8 +41,26 @@ final class JoomlaAudience implements Audience
             && $user !== null
             && $user->id > 0
             && !$user->block
-            && array_intersect(self::$groups, array_map(intval(...), $user->getAuthorisedGroups())) !== []
+            && array_intersect(self::$groups, self::groupsOf($user)) !== []
             && !$user->authorise('core.admin', 'com_templates');
+    }
+
+    /**
+     * Joomla declares a plain "array": each group is read as PHP's (int) reads it.
+     *
+     * @return list<int>
+     */
+    private static function groupsOf(User $user): array
+    {
+        return array_values(array_map(static fn(mixed $group): int => is_scalar($group) ? (int) $group : 0, $user->getAuthorisedGroups()));
+    }
+
+    /** The user with that id. Joomla's container promises nothing about what it returns: checked here. */
+    public static function user(int $id): User
+    {
+        $users = Factory::getContainer()->get(UserFactoryInterface::class);
+
+        return $users instanceof UserFactoryInterface ? $users->loadUserById($id) : throw new \UnexpectedValueException('Joomla has no user factory');
     }
 
     public static function mayEdit(User $user, int $articleId, int $author): bool

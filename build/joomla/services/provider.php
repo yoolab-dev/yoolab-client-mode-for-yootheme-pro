@@ -10,6 +10,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Table\Content;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Joomla\DI\Container;
@@ -78,15 +79,20 @@ return new class () implements ServiceProviderInterface {
         if (!$table instanceof Content || !self::client($config)) {
             return;
         }
-        $id = (int) $table->id;
+        // Joomla declares no types for the article's values, its database or what the database answers: all checked
+        // here, as Db and Typed do in the plugin's own classes. A database that cannot be asked stops the save.
+        $id = is_scalar($table->id) ? (int) $table->id : 0;
+        $text = static fn(mixed $value): string => is_scalar($value) ? (string) $value : '';
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->createQuery()
-            ->select($db->quoteName('fulltext'))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('id') . ' = :id')
+        $db instanceof DatabaseInterface || throw new \UnexpectedValueException('Joomla has no database');
+        $quote = static fn(string $name): string => $text($db->quoteName($name)) ?: throw new \UnexpectedValueException('quoteName() gave no string for ' . $name);
+        // Joomla 5.4 declares createQuery() on its drivers only; getQuery(true) is on both lines and logs a deprecation.
+        $query = ($db instanceof DatabaseDriver ? $db->createQuery() : $db->getQuery(true))
+            ->select($quote('fulltext'))
+            ->from($quote('#__content'))
+            ->where($quote('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
-        $stored = $db->setQuery($query)->loadResult();
-        if (preg_match('/<!--\s*\{/', $table->introtext . $table->fulltext . (is_string($stored) ? $stored : '')) === 1) {
+        if (preg_match('/<!--\s*\{/', $text($table->introtext) . $text($table->fulltext) . $text($db->setQuery($query)->loadResult())) === 1) {
             throw new \RuntimeException(self::MESSAGE, 403);
         }
     }
@@ -104,7 +110,7 @@ return new class () implements ServiceProviderInterface {
 
         return $user !== null
             && $user->id > 0
-            && array_intersect(array_map(intval(...), $groups), array_map(intval(...), $user->getAuthorisedGroups())) !== []
+            && array_intersect(array_map(intval(...), $groups), array_map(static fn(mixed $group): int => is_scalar($group) ? (int) $group : 0, $user->getAuthorisedGroups())) !== []
             && !$user->authorise('core.admin', 'com_templates');
     }
 
@@ -121,6 +127,7 @@ return new class () implements ServiceProviderInterface {
             public ?\Closure $lock = null;
             public ?\Closure $guard = null;
 
+            /** @return array<string, array{string, int}> */
             public static function getSubscribedEvents(): array
             {
                 return [

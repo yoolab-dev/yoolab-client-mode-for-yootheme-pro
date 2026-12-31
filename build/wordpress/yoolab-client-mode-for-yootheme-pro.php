@@ -77,7 +77,6 @@ add_action('after_setup_theme', function () {
             $id = ($data['post_type'] ?? '') === 'revision' ? $data['post_parent'] ?? 0 : $post['ID'] ?? 0;
             $new = is_string($data['post_content'] ?? null) ? wp_unslash($data['post_content']) : '';
             $old = is_numeric($id) && $id > 0 ? get_post_field('post_content', (int) $id, 'raw') : '';
-            $old = is_string($old) ? $old : '';
             if ($new !== $old && preg_match('/<!--\s*\{/', $new . $old) === 1 && $client()) {
                 wp_die(esc_html($message), '', ['response' => 403, 'back_link' => true]);
             }

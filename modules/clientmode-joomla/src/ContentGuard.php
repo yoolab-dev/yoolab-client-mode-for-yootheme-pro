@@ -9,6 +9,7 @@ defined('_JEXEC') or exit;
 use ClientMode\Typed;
 use ClientMode\Log;
 use ClientMode\Refusal;
+use Joomla\Application\WebApplicationInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
 use Joomla\CMS\Uri\Uri;
@@ -28,7 +29,8 @@ final class ContentGuard
         if (!$table instanceof Content || !JoomlaAudience::current()) {
             return;
         }
-        $id = (int) $table->id;
+        // Joomla declares no type for it. Read as PHP's (int) reads it, "12abc" as 12: the database does the same.
+        $id = is_scalar($table->id) ? (int) $table->id : 0;
         if ($id > 0 && $id === self::$saving) {
             return;
         }
@@ -36,12 +38,12 @@ final class ContentGuard
         $stored = Articles::stored($id);
         if ($stored !== null && Articles::hasLayout($stored->fulltext)) {
             // The layouts, not the whole text: the form reformats what is around them, and a new title must still save.
-            if (self::sendsText() && !Refusal::sameLayout(Articles::layout((string) $table->fulltext), Articles::layout($stored->fulltext))) {
+            if (self::sendsText() && !Refusal::sameLayout(Articles::layout(Typed::string($table->fulltext)), Articles::layout($stored->fulltext))) {
                 self::refuse('content_refused', $id, Refusal::CONTENT);
             }
             $table->introtext = $stored->introtext;
             $table->fulltext = $stored->fulltext;
-        } elseif (Articles::hasLayout((string) $table->introtext . $table->fulltext)) {
+        } elseif (Articles::hasLayout(Typed::string($table->introtext) . Typed::string($table->fulltext))) {
             self::refuse('layout_refused', $id, Refusal::COPY);
         }
     }
@@ -50,9 +52,13 @@ final class ContentGuard
     private static function sendsText(): bool
     {
         $app = Factory::getApplication();
+        if (!$app->isClient('api')) {
+            return true;
+        }
+        // getArray() declares "mixed". A request that cannot be read counts as one that sends text: rather refuse.
+        $sent = $app->getInput()->json->getArray();
 
-        return !$app->isClient('api')
-            || array_intersect(['articletext', 'introtext', 'fulltext'], array_keys($app->getInput()->json->getArray())) !== [];
+        return !is_array($sent) || array_intersect(['articletext', 'introtext', 'fulltext'], array_keys($sent)) !== [];
     }
 
     /** Stops the save, and says so: storing the article without its layout would look like a success. */
@@ -61,8 +67,9 @@ final class ContentGuard
         $app = Factory::getApplication();
         Log::write('WARN', $event, ['page' => $id, 'user' => (int) $app->getIdentity()?->id]);
 
-        // Joomla's form and API turn an exception into their own error message; these two tasks do not catch it.
-        if (preg_match('/(^|\.)(loadhistory|batch)$/', Typed::string($app->getInput()->get('task'))) === 1) {
+        // Joomla's form and API turn an exception into their own error message; these two tasks do not catch it. Only a
+        // web request can be sent elsewhere: the interface the plugin is given declares no redirect().
+        if ($app instanceof WebApplicationInterface && preg_match('/(^|\.)(loadhistory|batch)$/', Typed::string($app->getInput()->get('task'))) === 1) {
             $app->enqueueMessage($message, 'error');
             $referer = Typed::string($app->getInput()->server->get('HTTP_REFERER', '', 'string'));
             $app->redirect($referer !== '' && Uri::isInternal($referer) ? $referer : 'index.php');

@@ -32,6 +32,7 @@ final class ClientMode extends CMSPlugin implements SubscriberInterface
         parent::__construct($config);
     }
 
+    /** @return array<string, string|array{string, int}> */
     public static function getSubscribedEvents(): array
     {
         return [

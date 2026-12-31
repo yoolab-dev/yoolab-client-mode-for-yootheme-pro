@@ -101,4 +101,24 @@ namespace {
     {
         return $GLOBALS['cm_posts'][$post] ?? '';
     }
+
+    /** A stored revision. */
+    final class WP_Post
+    {
+        public function __construct(public int $post_parent, public string $post_content) {}
+    }
+
+    /** As in WordPress. */
+    function absint(mixed $maybeint): int
+    {
+        return abs((int) $maybeint);
+    }
+
+    /** By reference, as in WordPress. Keeps which revision was asked for. */
+    function wp_get_post_revision(mixed &$post): ?WP_Post
+    {
+        $GLOBALS['cm_revisions_asked'][] = $post;
+
+        return $GLOBALS['cm_revisions'][$post] ?? null;
+    }
 }

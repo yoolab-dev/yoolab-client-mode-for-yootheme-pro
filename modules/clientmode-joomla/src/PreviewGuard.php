@@ -10,10 +10,11 @@ use ClientMode\Typed;
 use ClientMode\Guard;
 use ClientMode\LayoutGuard;
 use ClientMode\LayoutMerger;
+use Joomla\Application\SessionAwareWebApplicationInterface;
+use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\User\User;
-use Joomla\CMS\User\UserFactoryInterface;
 use YOOtheme\Builder;
 use YOOtheme\Builder\Joomla\ArticleHelper;
 use YOOtheme\Config;
@@ -40,8 +41,17 @@ final class PreviewGuard
             // Runs for every visitor, so the page must appear. Nobody knows whose preview this is: it shows what is stored.
             Guard::log('preview session', $e);
             $app->getInput()->post->set('customizer', '');
-            $app->getSession()->set('yootheme_session', null);
+            if ($app instanceof SessionAwareWebApplicationInterface) {
+                $app->getSession()->set('yootheme_session', null);
+            }
         }
+    }
+
+    /** The session of a web request, which the front end always is. The interface the plugin is given declares none. */
+    private static function remember(CMSApplicationInterface $app, mixed $session): void
+    {
+        $app instanceof SessionAwareWebApplicationInterface || throw new \UnexpectedValueException('Joomla has no session');
+        $app->getSession()->set('yootheme_session', $session);
     }
 
     private static function keepClientPage(): void
@@ -51,7 +61,7 @@ final class PreviewGuard
         $session = app(CustomizerSession::class);
         $userId = $session->verify($input->post->get('customizer_session') ?? '')
             ?? $session->verify($input->cookie->get('yootheme_session') ?? '');
-        $user = $userId === null ? null : Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($userId);
+        $user = $userId === null ? null : JoomlaAudience::user($userId);
         if (!JoomlaAudience::is($user)) {
             return;
         }
@@ -62,7 +72,7 @@ final class PreviewGuard
         $page = is_array($data) && is_array($data['page'] ?? null) ? ['page' => $data['page']] : [];
         $keep = ['config' => [], 'admin' => true, 'user_id' => $userId];
         $input->post->set('customizer', base64_encode((string) json_encode($keep + $page)));
-        $app->getSession()->set('yootheme_session', $keep);
+        self::remember($app, $keep);
     }
 
     /** `theme.init`, after LoadCustomizerSession: whatever it read, no template or module reaches a client's preview. */
@@ -98,23 +108,25 @@ final class PreviewGuard
         }
         $config->del('req.customizer.page');
 
-        $article = $event->getContext() === 'com_content.article' && ArticleHelper::isArticleView() ? $event->getItem() : null;
-        if ($article === null || !is_array($page) || empty($page['content'])
-            || !JoomlaAudience::mayEdit($client, Typed::int($article->id), Typed::int($article->created_by))) {
+        // getItem() declares "object": the article is read value by value.
+        $article = $event->getContext() === 'com_content.article' && ArticleHelper::isArticleView() ? Typed::map($event->getItem()) : [];
+        $id = Typed::int($article['id'] ?? 0);
+        if ($article === [] || !is_array($page) || empty($page['content'])
+            || !JoomlaAudience::mayEdit($client, $id, Typed::int($article['created_by'] ?? 0))) {
             return;
         }
         $layout = LayoutGuard::rebuild(
             app(Builder::class),
-            ArticleHelper::matchContent(Typed::string($article->fulltext)),
+            ArticleHelper::matchContent(Typed::string($article['fulltext'] ?? '')),
             // Objects again: the merger tells {} from [].
             json_decode((string) json_encode($page['content'])),
             Sanitizer::sanitize(...),
             'preview',
-            Typed::int($article->id),
+            $id,
             (int) $client->id,
         );
         if ($layout !== null) {
-            $config->set('req.customizer.page', ['id' => Typed::int($article->id), 'content' => $layout]);
+            $config->set('req.customizer.page', ['id' => $id, 'content' => $layout]);
         }
     }
 
