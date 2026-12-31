@@ -1,18 +1,59 @@
 #!/usr/bin/env python3
-"""One client's visit: a released text is saved, another one is not. Exit 0 = Client Mode does its work.
+"""Does the installed plugin do its work? One client's visit: a released text is saved, another one is not.
 
-Usage: python3 tests/e2e/works.py <a site of the lab> <id of the page> [id of the template style]
+Usage: python3 tests/e2e/works.py <a site of the lab> [check|prepare|address]
+  check (default): the visit, on the test page as it is. Exit 0 = Client Mode does its work. upgrade.sh compares the
+    layouts before and after an update, so nothing is made new here.
+  prepare: the users and the test page again, for a load test
+  address: the pages a load test asks for, one in a line: the test page as a visitor gets it, and the sign-in page
 """
 
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
+from site_under_test import JOOMLA, TARGET, inside, seed  # noqa: E402
 
-target, page_id, yt.STYLE = sys.argv[1], sys.argv[2], (sys.argv[3:] or ["0"])[0]
-address = "/client-page/" if target.startswith("wordpress") else f"/index.php?option=com_content&view=article&id={page_id}"
-client = yt.session_for(target)("client")
+mode = (sys.argv[2:] or ["check"])[0]
+if mode not in ("check", "prepare", "address"):
+    sys.exit(__doc__)
+
+
+def installed():
+    """The plugin's files are on the site: the CMS's own uninstall takes them away."""
+    entry = "plugins/system/clientmode/services/provider.php" if JOOMLA else "wp-content/plugins/yoolab-client-mode-for-yootheme-pro/yoolab-client-mode-for-yootheme-pro.php"
+    try:
+        inside("test", "-f", entry)
+    except RuntimeError:
+        return False
+    return True
+
+
+# A load test compares the pages with the plugin off and on. On a site without the plugin it would compare a page with
+# itself and find nothing: say so.
+if mode in ("prepare", "address") and not installed():
+    print(f"works: the plugin is not installed on {TARGET}, run tests/e2e/run.sh {TARGET} first", file=sys.stderr)
+    sys.exit(2)
+if mode == "prepare":
+    seed()
+    sys.exit(0)
+
+address = "/client-page/"
+if JOOMLA:
+    found = json.loads(seed("find", "Client page") or "null")
+    if not found:
+        sys.exit(f"works: {TARGET} has no test page, make it with: python3 tests/e2e/works.py {TARGET} prepare")
+    address = f"/index.php?option=com_content&view=article&id={found['id']}"
+    yt.STYLE = seed("style").strip()
+if mode == "address":
+    site = f"http://localhost:{yt.BASES[TARGET]}"
+    print(site + address)
+    print(site + ("/administrator/index.php" if JOOMLA else "/wp-login.php"))
+    sys.exit(0)
+
+client = yt.session_for(TARGET)("client")
 client.open_customizer()
 page = yt.customizer_data(client.preview(address, {"config": []})[1]).get("page")
 if not page:

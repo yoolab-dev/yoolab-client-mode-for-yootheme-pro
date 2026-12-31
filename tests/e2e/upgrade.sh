@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Upgrade test on the lab's sites, the way a site owner does it:
 #   1. the published release FROM is installed and a client edits a page with it;
-#   2. the zip in dist/ is installed over it: still active, clients still the same people, layouts untouched, new code running;
+#   2. the zip in dist/ is refused while the CMS says it is one step older than the plugin's minimum (WordPress: the version
+#      before it; Joomla: the patch before the minimum of the site's own line), and FROM stays;
+#      then it is installed over FROM: still active, clients still the same people, layouts untouched, new code running;
 #   3. a made-up later version is offered by the update file and installed by the CMS's own updater, and a
 #      package that does not match its checksum is refused.
 # GitHub is played by files on the site itself: WordPress through a must-use plugin that answers for
@@ -22,7 +24,10 @@ work="$(mktemp -d)"
 fake=wp-content/mu-plugins/clientmode-github.php
 # shellcheck disable=SC2329 # called by the trap
 cleanup() {
-    for site in $sites; do compose exec -T "$site" sh -c "rm -rf release-test $([[ $site != wordpress* ]] || echo "$fake")" || true; done
+    for site in $sites; do
+        older "$site" 0 || true
+        compose exec -T "$site" sh -c "rm -rf release-test $([[ $site != wordpress* ]] || echo "$fake")" || true
+    done
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
@@ -31,6 +36,39 @@ trap cleanup EXIT
 gh release download "v$from" --repo "$repo" --dir "$work/from" >/dev/null
 (cd "$work/from" && sha256sum --quiet -c SHA256SUMS)
 DIST="$work/later" "$root/bin/build.sh" all "$later" >/dev/null
+
+# What a site is told before it downloads anything: the minimums in the two update files of this build.
+wp_minimum="$(sed -n 's/^ \* Requires at least: *//p' "$root/build/wordpress/$slug.php")"
+read -r joomla6_minimum joomla5_minimum < <(sed -nE "s/.*'>='\) \? '([0-9.]+)' : '([0-9.]+)';.*/\1 \2/p" "$root/build/joomla/script.php")
+mapfile -t platforms < <(grep -oE '<targetplatform[^>]*>' "$root/dist/clientmode-joomla-update.xml")
+check "the WordPress update file asks for WordPress $wp_minimum and PHP 8.4" [ "$(jq -r '"\(.requires) \(.requires_php)"' "$root/dist/$slug-wordpress-update.json")" = "$wp_minimum 8.4" ]
+check "the Joomla update file offers this build to Joomla 5.4 and to 6.2 or newer only (${platforms[0]:-nothing})" [ "${platforms[0]:-}" = '<targetplatform name="joomla" version="(5\.4|6\.[2-9])\."/>' ]
+check "and the older security release in it keeps its own lines (${platforms[1]:-nothing})" [ "${platforms[1]:-}" = "$(grep -oE '<targetplatform[^>]*>' "$root/bin/last-security-release.xml")" ]
+
+lower() { # <site>: one step below the plugin's minimum there
+    local minimum="$joomla6_minimum"
+    [[ "$1" != joomla54 ]] || minimum="$joomla5_minimum"
+    if [[ "$1" == wordpress* ]]; then awk -F. '{ print ($2 > 0 ? $1 "." $2 - 1 : $1 - 1 ".9") }' <<<"$wp_minimum"; else echo "${minimum%.*}.$((${minimum##*.} - 1))"; fi
+}
+refusal() { # <site>: what its installer says then
+    local minimum="$joomla6_minimum"
+    [[ "$1" != joomla54 ]] || minimum="$joomla5_minimum"
+    if [[ "$1" == wordpress* ]]; then echo "Your WordPress version is $(lower "$1"), however the uploaded plugin requires $wp_minimum"; else echo "needs Joomla $minimum or newer (this site runs $(lower "$1"))"; fi
+}
+older() { # <site> <1|0>: the CMS says it runs that version, or its own again
+    local file=libraries/src/Version.php change
+    change="s/PATCH_VERSION = .*;/PATCH_VERSION = $(lower "$1" | sed 's/.*\.//');/"
+    if [[ "$1" == wordpress* ]]; then
+        file=wp-includes/version.php
+        change="s/^\\\$wp_version = .*;/\\\$wp_version = '$(lower "$1")';/"
+    fi
+    if [[ "$2" == 1 ]]; then
+        compose exec -T "$1" cp -p "$file" /tmp/clientmode-version
+        compose exec -T "$1" sed -i "$change" "$file"
+    else
+        compose exec -T "$1" sh -c "[ ! -f /tmp/clientmode-version ] || { cp -p /tmp/clientmode-version $file && rm /tmp/clientmode-version; }"
+    fi
+}
 
 installed() { # <site>: version as the CMS sees it, and whether it is on
     if [[ "$1" == wordpress* ]]; then
@@ -43,16 +81,7 @@ layouts() { # <site>: a fingerprint of every saved page
     if [[ "$1" == wordpress* ]]; then sql "$1" "SELECT COUNT(*), SUM(CRC32(post_content)) FROM #__posts WHERE post_status != 'auto-draft'"; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
 }
 # shellcheck disable=SC2329 # called through check
-works() { # <site>: a client saves a released text and nothing else
-    local id style=0
-    if [[ "$1" == wordpress* ]]; then
-        id="$(sql "$1" "SELECT ID FROM #__posts WHERE post_name = 'client-page' AND post_type = 'page'")"
-    else
-        id="$(sql "$1" "SELECT id FROM #__content WHERE alias = 'client-page'")"
-        style="$(sql "$1" "SELECT id FROM #__template_styles WHERE template = 'yootheme' AND client_id = 0 ORDER BY home DESC, id LIMIT 1")"
-    fi
-    python3 "$here/works.py" "$1" "$id" "$style"
-}
+works() { python3 "$here/works.py" "$1"; } # <site>: a client saves a released text and nothing else
 publish() { # <site>: puts the later release where the site will look for it
     compose exec -T "$1" rm -rf release-test
     compose cp "$work/later" "$1:/var/www/html/release-test" >/dev/null 2>&1
@@ -89,6 +118,13 @@ for site in $sites; do
     seed "$site" >/dev/null
     check "$site $from: a client edits" works "$site"
     before="$(layouts "$site")"
+
+    # Refused one step below the minimum, accepted right after on the site's real version: same zip, same installer.
+    older "$site" 1
+    install_zip "$site" "$root/dist/$slug-$kind-$version.zip" || true
+    older "$site" 0
+    check "$site told to be $(lower "$site"), below the minimum: the installer says what it runs and what is needed (${said:0:300})" has "$said" "$(refusal "$site")"
+    check "$site below the minimum: $version is refused, $from stays" [ "$(installed "$site")" = "$from active" ]
 
     since="$(log_mark "$site")"
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip"
