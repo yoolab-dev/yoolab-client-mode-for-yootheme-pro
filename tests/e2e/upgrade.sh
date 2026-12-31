@@ -123,6 +123,7 @@ for site in $sites; do
     older "$site" 1
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip" || true
     older "$site" 0
+    said="$(tr -s '[:space:]' ' ' <<<"$said")" # Joomla's console breaks its lines at 80 characters
     check "$site told to be $(lower "$site"), below the minimum: the installer says what it runs and what is needed (${said:0:300})" has "$said" "$(refusal "$site")"
     check "$site below the minimum: $version is refused, $from stays" [ "$(installed "$site")" = "$from active" ]
 
