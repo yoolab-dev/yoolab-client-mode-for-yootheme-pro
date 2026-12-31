@@ -128,3 +128,75 @@ it('takes long addresses, but none that would keep the server busy', function ()
     expect(Link::clean($address(8192)))->toBe($address(8192))
         ->and(Link::clean($address(8193)))->toBe('');
 });
+
+it('reads an attribute in capitals or without quotes as the browser does', function (string $html, string $clean) {
+    expect(Markup::html($html))->toBe($clean);
+})->with([
+    'address in capitals, script encoded twice' => ['<a HREF="javascript&amp;#58;alert(1)">x</a>', '<a >x</a>'],
+    'style in capitals, encoded twice' => ['<P STYLE="color:red&amp;#59;position:fixed">x</P>', '<P >x</P>'],
+    'no quotes' => ['<a href=/page target=_blank>x</a>', '<a href="/page" target="_blank">x</a>'],
+    'no quotes, script encoded twice' => ['<a href=javascript&amp;#58;alert(1)>x</a>', '<a >x</a>'],
+    'single quotes' => ["<a href='/page'>x</a>", '<a href="/page">x</a>'],
+]);
+
+it('drops an encoded attribute only where it is an address that is not allowed, or a style', function (string $html) {
+    expect(Markup::html($html))->toBe($html);
+})->with([
+    'a title that reads like a script address' => ['<a title="javascript&amp;#58;alert(1)">x</a>'],
+    'an allowed address, encoded twice' => ['<a href="/shop?a=1&amp;amp;b=2">x</a>'],
+]);
+
+it('takes a comment out and leaves nothing in its place', function () {
+    expect(Markup::html('a<!-- {"type":"layout"} -->b'))->toBe('ab')
+        ->and(Markup::html('a<!-- open'))->toBe('a')
+        ->and(Markup::prepare('a<!-- {"type":"layout"} -->b <!-- x --!>c'))->toBe('ab c');
+});
+
+it('gives back both quotes as typed, and nothing else', function () {
+    expect(Markup::typed('It&#039;s &quot;x&quot; &lt;b&gt; &amp;quot;'))->toBe('It\'s "x" &lt;b&gt; &amp;quot;');
+});
+
+it('knows an allowed scheme in capitals and with whitespace inside, as browsers read it', function (string $url) {
+    expect(Markup::allowedUrl($url))->toBeTrue();
+})->with(['HTTPS://example.test', 'MailTo:a@example.test', "ht\ttps://example.test", "h\nttps://example.test", ' https://example.test']);
+
+it('reads an address encoded up to four times, and refuses one encoded more often than anybody means', function () {
+    $encoded = static fn(int $times): string => '/shop?a=1&' . str_repeat('amp;', $times) . 'b=2';
+
+    expect(Markup::allowedUrl($encoded(4)))->toBeTrue()
+        ->and(Markup::allowedUrl($encoded(5)))->toBeFalse()
+        ->and(Markup::allowedUrl('javascript&' . str_repeat('amp;', 3) . '#58;alert(1)'))->toBeFalse();
+});
+
+it('drops an encoded script address in every attribute that takes an address', function (string $name) {
+    expect(Markup::html("<a {$name}=\"javascript&amp;#58;alert(1)\">x</a>"))->toBe('<a >x</a>')
+        ->and(Markup::html("<a {$name}=\"/page?a=1&amp;amp;b=2\">x</a>"))->toBe("<a {$name}=\"/page?a=1&amp;amp;b=2\">x</a>");
+})->with(['href', 'src', 'cite', 'action', 'formaction', 'background', 'poster', 'data', 'longdesc', 'xlink:href']);
+
+it('reads the names HTML has for a colon, a tab and a line break in an address', function (string $url) {
+    expect(Markup::allowedUrl($url))->toBeFalse();
+})->with(['javascript&colon;alert(1)', 'javascript&amp;colon;alert(1)', 'java&Tab;script&colon;alert(1)', 'java&NewLine;script:alert(1)']);
+
+it('gives an empty text, which counts as refused, when PHP gives up on a pattern', function (Closure $clean) {
+    $limit = (string) ini_get('pcre.backtrack_limit');
+    ini_set('pcre.backtrack_limit', '0');
+    try {
+        $value = $clean();
+    } finally {
+        ini_set('pcre.backtrack_limit', $limit);
+    }
+
+    expect($value)->toBe('');
+})->with([
+    'a text' => [static fn(): string => Markup::text("a < b = 'x' -->")],
+    'a title' => [static fn(): string => Markup::title('a<br>b', static fn(string $value): string => $value)],
+    'HTML' => [static fn(): string => Markup::html('<p title="x">Hello</p>')],
+    'HTML before the filter of the CMS' => [static fn(): string => Markup::prepare('a &lt b <!-- x -->')],
+    'a link' => [static fn(): string => Link::clean("/a\x01b")],
+]);
+
+it('reads a number that stands for no character as nothing', function () {
+    expect(Markup::allowedUrl('/a&#xD800;b'))->toBeTrue()
+        ->and(Markup::allowedUrl('java&#xD800;script&#58;alert(1)'))->toBeFalse()
+        ->and(Markup::html('<a href="java&amp;#xD800;script&amp;#58;alert(1)">x</a>'))->toBe('<a >x</a>');
+});
