@@ -14,7 +14,7 @@ ui=1
 if [[ "${1:-}" == --no-ui ]]; then ui=0; shift; fi
 targets=("$@")
 ((${#targets[@]})) || targets=(wordpress joomla joomla54)
-pw="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
+pw="${PW:-playwright-cli}"
 shots="${SHOTS:-$(mktemp -d)}"
 slug=yoolab-client-mode-for-yootheme-pro
 version="${VERSION:-0.0.0-dev}"
