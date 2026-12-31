@@ -112,7 +112,7 @@ field names only.
 composer install
 composer check              # pint, PHPStan level 10 (PHP 8.4), unit tests
 bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
-tests/e2e/run.sh            # real WordPress and Joomla: attacks, injected faults, the editor in a browser
+tests/e2e/run.sh            # real WordPress and Joomla, side by side: attacks, injected faults, the editor in a browser
 tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater
 ```
 

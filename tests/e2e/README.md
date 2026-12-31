@@ -6,7 +6,7 @@ its zips are read from `../yootheme/`, never committed.
 ```bash
 bin/build.sh all 0.0.0-dev                      # the tests install the built zips
 tests/e2e/lab/setup.sh                          # start and prepare the three sites
-tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54]
+tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54]   # without a name all three, at the same time
 docker compose -f tests/e2e/lab/docker-compose.yml down -v   # remove the lab
 ```
 
