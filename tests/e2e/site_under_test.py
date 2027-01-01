@@ -42,8 +42,10 @@ def wp(*args):
 
 
 def seed(*args):
-    """seed-*.php: the users and the test page again; what it prints."""
-    return inside("php", "/tests/seed-joomla.php", *args) if JOOMLA else wp("eval-file", "/tests/seed-wordpress.php")
+    """seed-*.php: the users and the test page again; what it prints. On Joomla as the web server's user, see `seed` in lib.sh."""
+    if JOOMLA:
+        return command("docker", "exec", "-u", "www-data", container(TARGET), "php", "/tests/seed-joomla.php", *args)
+    return wp("eval-file", "/tests/seed-wordpress.php")
 
 
 def log_mark():

@@ -26,8 +26,10 @@ check() { # <name> <command...>: one line per check
 has() { [[ "$1" == *"$2"* ]]; }
 lacks() { [[ "$1" != *"$2"* ]]; }
 finish() { echo "checks: $passed passed, $([[ $failed == 0 ]] && echo "none failed" || echo "with failures")"; exit "$failed"; }
+# As the web server's user: the first request or command after a clean of Joomla 6's cache makes the folder for its languages.
+# When root makes it, every page of the administrator ends in an error 500 from then on.
 seed() { # <site> [arguments]: users, their groups, the test page; prints what the script reports
-    if [[ "$1" == wordpress* ]]; then wp_on "$1" eval-file /tests/seed-wordpress.php; else compose exec -T "$1" php /tests/seed-joomla.php "${@:2}"; fi
+    if [[ "$1" == wordpress* ]]; then wp_on "$1" eval-file /tests/seed-wordpress.php; else compose exec -T -u www-data "$1" php /tests/seed-joomla.php "${@:2}"; fi
 }
 install_zip() { # <site> <zip on this machine>, through the CMS's own installer; $said is what the installer answered
     said=
