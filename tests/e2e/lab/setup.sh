@@ -25,6 +25,14 @@ wait_for() { # <url>
     exit 2
 }
 
+# YOOtheme opens "What's new" over the customizer the first time anybody looks at it on a site, and never again. The suites
+# need the customizer as it is every other day.
+open_once() { # <service>
+    python3 -c 'import sys; sys.path.insert(0, ".."); import site_under_test, yt
+if site_under_test.JOOMLA: yt.STYLE = int(site_under_test.seed("style"))
+sys.exit(yt.session_for(site_under_test.TARGET)("admin").open_customizer()[0] != 200)' "$1"
+}
+
 wordpress() { # <service> <port> <its wp-cli>
     wp() { ./compose.sh exec -T "$cli" wp "$@" 2>/dev/null; }
     local cli="$3"
@@ -33,6 +41,7 @@ wordpress() { # <service> <port> <its wp-cli>
         --admin_user=admin --admin_password=yootheme-local-123 --admin_email=admin@example.test --skip-email
     wp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
     wp rewrite structure '/%postname%/' >/dev/null # the tests open /client-page/
+    open_once "$1"
     echo "lab: $1 WordPress $(wp core version), YOOtheme $(wp theme get yootheme --field=version), PHP $(./compose.sh exec -T "$1" php -r 'echo PHP_VERSION;')"
 }
 
@@ -50,6 +59,7 @@ joomla() { # <service> <port> <database>
     # Guided tours start on their own for a new administrator and send the browser to the dashboard,
     # which closes the customizer a second after it opens in a browser test.
     sql "$3" "UPDATE ${prefix}extensions SET enabled = 0 WHERE type = 'plugin' AND folder = 'system' AND element = 'guidedtours'"
+    open_once "$1"
     echo "lab: $1 $(./compose.sh exec -T -u www-data "$1" php cli/joomla.php --version -n | tr -d '\n'), YOOtheme style $(sql "$3" "SELECT id FROM ${prefix}template_styles WHERE template = 'yootheme' AND home = '1'"), PHP $(./compose.sh exec -T "$1" php -r 'echo PHP_VERSION;')"
 }
 
