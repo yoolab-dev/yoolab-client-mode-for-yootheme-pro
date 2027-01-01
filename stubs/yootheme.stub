@@ -29,6 +29,8 @@ class Config
 
 interface Translator
 {
+    public function getLocale(): string;
+
     /** @param string $resource path of a JSON file */
     public function addResource($resource, ?string $locale = null): self;
 }

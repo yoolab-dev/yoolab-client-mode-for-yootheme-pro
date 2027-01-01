@@ -81,6 +81,13 @@ if (!class_exists(Config::class)) {
         /** @var list<string> */
         public array $resources = [];
 
+        public function __construct(private readonly string $locale = 'en_US') {}
+
+        public function getLocale(): string
+        {
+            return $this->locale;
+        }
+
         public function addResource(string $resource, ?string $locale = null): self
         {
             $this->resources[] = $resource;

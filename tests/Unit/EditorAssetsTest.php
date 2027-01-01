@@ -11,7 +11,7 @@ use YOOtheme\Translator;
 require_once __DIR__ . '/../doubles/yootheme.php';
 
 /** What the editor's page and the preview load for this person: the config, the files by name, the translations. */
-function editorAssets(bool $client, bool $customizer = true): array
+function editorAssets(bool $client, bool $customizer = true, string $locale = 'en_US'): array
 {
     $audience = new class ($client) implements Audience {
         public function __construct(private readonly bool $client) {}
@@ -24,7 +24,7 @@ function editorAssets(bool $client, bool $customizer = true): array
     $config = new Config();
     $config->values = ['app.isCustomizer' => $customizer];
     $metadata = new Metadata();
-    $translator = new Translator();
+    $translator = new Translator($locale);
     $assets = new EditorAssets($audience, $config, $metadata, $translator);
     $assets->handle();
     $assets->preview();
@@ -66,6 +66,11 @@ it('tells the editor that this is a client, with the texts for a client and the 
         ['languages/client.json'],
     ]);
 });
+
+it('has the texts for a client in the language of the editor, in English where there is no translation', function (string $locale, string $file) {
+    expect(editorAssets(true, true, $locale)[2])->toBe(["languages/{$file}"])
+        ->and(editorAssets(false, true, $locale)[2])->toBe([]);
+})->with([['pt_BR', 'client/pt_BR.json'], ['es_MX', 'client/es_ES.json'], ['de_DE', 'client/de_DE.json'], ['fr_FR', 'client.json']]);
 
 it('puts nothing into a page outside the customizer, also for a client', function () {
     expect(array_keys(editorAssets(true, false)[1]))->toBe(['style:clientmode', 'script:clientmode']);

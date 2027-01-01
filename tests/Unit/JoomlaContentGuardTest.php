@@ -8,6 +8,7 @@ use ClientMode\Refusal;
 use ClientMode\Tests\FakeApplication;
 use ClientMode\Tests\FakeDatabase;
 use ClientMode\Tests\FakeInput;
+use ClientMode\Tests\FakeLanguage;
 use ClientMode\Tests\FakeSite;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
@@ -93,6 +94,37 @@ it('refuses a client who changes or removes the layout, and logs who and where',
     'changed' => ['<!-- {"type":"layout","children":[{"type":"section"}]} -->'],
     'removed' => ['<p>plain text</p>'],
     'no text at all' => [null],
+]);
+
+it('refuses in every language, and also when Joomla has no language at all', function (?string $tag, string $message) {
+    $site = new FakeSite();
+    $site->language = $tag === null ? null : new FakeLanguage($tag);
+    clientStores(storedArticle(), $site);
+
+    expect(fn() => ContentGuard::handle(new Content(12, 'intro', '<p>plain text</p>')))->toThrow(Throwable::class, $message);
+})->with([
+    ['pt-BR', 'Não salvo. O conteúdo desta página'],
+    ['es-ES', 'No se ha guardado. El contenido de esta página'],
+    ['de-DE', 'Nicht gespeichert. Der Inhalt dieser Seite'],
+    ['fr-FR', Refusal::CONTENT],
+    'no language: an error, which stops the save too' => [null, 'getTag() on null'],
+]);
+
+it('keeps clients out of layouts while the plugin is damaged, in every language', function (?string $tag, string $message) {
+    $site = new FakeSite();
+    $site->language = $tag === null ? null : new FakeLanguage($tag);
+    clientStores(null, $site);
+    $guard = new ReflectionMethod(require __DIR__ . '/../../build/joomla/services/provider.php', 'guard');
+    $config = ['params' => '{"groups":["10"]}'];
+
+    expect(fn() => $guard->invoke(null, new Content(12, 'intro', STORED_LAYOUT), $config))->toThrow(RuntimeException::class, $message);
+    $guard->invoke(null, new Content(12, 'intro', '<p>plain text</p>'), $config); // no layout: saved
+})->with([
+    ['pt-BR', 'No momento não é possível editar.'],
+    ['es-ES', 'En este momento no es posible editar.'],
+    ['de-DE', 'Die Bearbeitung ist derzeit nicht möglich.'],
+    'a language we do not have' => ['fr-FR', 'Editing is not possible at the moment.'],
+    'no language at all' => [null, 'Editing is not possible at the moment.'],
 ]);
 
 it('refuses a layout in an article that had none', function (?object $stored, mixed $id) {

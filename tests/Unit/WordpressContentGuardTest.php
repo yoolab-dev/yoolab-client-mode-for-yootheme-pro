@@ -23,7 +23,7 @@ beforeEach(function () {
 
 afterEach(function () {
     ContentGuard::$saving = 0;
-    unset($GLOBALS['cm_posts'], $GLOBALS['cm_revisions'], $GLOBALS['cm_revisions_asked']);
+    unset($GLOBALS['cm_posts'], $GLOBALS['cm_revisions'], $GLOBALS['cm_revisions_asked'], $GLOBALS['cm_locale']);
     $_REQUEST = [];
     ini_set('error_log', (string) $this->log);
 });
@@ -51,6 +51,17 @@ it('refuses a layout from any other door', function () {
     expect(guarded('<!-- {"type":"layout","evil":1} -->'))->toBe(STORED)
         ->and(fn() => guarded('<!-- {"type":"layout","evil":1} -->', [], 8))->toThrow(RuntimeException::class, 'Not saved.');
 });
+
+it('refuses in every language', function (string $locale, string $message) {
+    $GLOBALS['cm_locale'] = $locale;
+
+    expect(fn() => guarded('<!-- {"type":"layout","evil":1} -->', [], 8))->toThrow(RuntimeException::class, $message);
+})->with([
+    ['pt_BR', 'Não salvo. Este conteúdo'],
+    ['es_ES', 'No se ha guardado. Este contenido'],
+    ['de_DE', 'Nicht gespeichert. Dieser Inhalt'],
+    ['fr_FR', 'Not saved. This content'],
+]);
 
 it('guards attachments too, and leaves their normal text alone', function () {
     $filters = (require __DIR__ . '/../../modules/clientmode-wordpress/bootstrap.php')['filters'];

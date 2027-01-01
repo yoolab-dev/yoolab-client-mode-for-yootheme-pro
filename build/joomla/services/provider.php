@@ -7,6 +7,7 @@ defined('_JEXEC') or exit;
 use Joomla\CMS\Event\Table\BeforeStoreEvent;
 use Joomla\CMS\Extension\PluginInterface;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Table\Content;
@@ -61,7 +62,7 @@ return new class () implements ServiceProviderInterface {
             // No class-typed parameter: YOOtheme would resolve it from its container instead of passing the request.
             $refuse = static function ($request, callable $next) use ($config) {
                 /** @var \YOOtheme\Http\Request $request */
-                $request->abortIf($request->getAttribute('route') !== null && !$request->getAttribute('allowed') && self::client($config), 403, self::MESSAGE);
+                $request->abortIf($request->getAttribute('route') !== null && !$request->getAttribute('allowed') && self::client($config), 403, self::message());
 
                 return $next($request);
             };
@@ -93,7 +94,20 @@ return new class () implements ServiceProviderInterface {
             ->where($quote('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
         if (preg_match('/<!--\s*\{/', $text($table->introtext) . $text($table->fulltext) . $text($db->setQuery($query)->loadResult())) === 1) {
-            throw new \RuntimeException(self::MESSAGE, 403);
+            throw new \RuntimeException(self::message(), 403);
+        }
+    }
+
+    /** In the client's language, from Joomla's own language files. Whatever goes wrong with them, clients stay locked out. */
+    private static function message(): string
+    {
+        try {
+            Factory::getApplication()->getLanguage()->load('plg_system_clientmode', dirname(__DIR__));
+            $text = Text::_('PLG_SYSTEM_CLIENTMODE_LOCKED');
+
+            return in_array($text, ['', 'PLG_SYSTEM_CLIENTMODE_LOCKED'], true) ? self::MESSAGE : $text;
+        } catch (\Throwable) {
+            return self::MESSAGE;
         }
     }
 

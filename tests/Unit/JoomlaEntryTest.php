@@ -5,6 +5,7 @@ declare(strict_types=1);
 use ClientMode\Joomla\Entry;
 use ClientMode\Joomla\JoomlaAudience;
 use ClientMode\Tests\FakeDatabase;
+use ClientMode\Tests\FakeLanguage;
 use ClientMode\Tests\FakeSite;
 use Joomla\CMS\Factory;
 use Joomla\CMS\User\User;
@@ -55,6 +56,13 @@ it('gives a client the way into the builder with the first YOOtheme style', func
     'rows as objects' => [[(object) ['id' => '9', 'params' => '{"config":"other"}'], (object) ['id' => '11', 'params' => '{"yootheme":true}'], (object) ['id' => '12', 'params' => '{"yootheme":true}']]],
     'rows as lists' => [[['id' => 11, 'params' => '{"yootheme":true}']]],
 ]);
+
+it('names the way into the builder in the language of the client', function (string $tag, string $text) {
+    dashboardWith([(object) ['id' => 11, 'params' => '{"yootheme":true}']]);
+    Factory::$application->language = new FakeLanguage($tag);
+
+    expect(Entry::quickIcon('mod_quickicon')[0]['text'])->toBe($text);
+})->with([['pt-BR', 'Editar conteúdo'], ['es-ES', 'Editar contenido'], ['de-DE', 'Inhalt bearbeiten'], ['fr-FR', 'Edit content']]);
 
 it('gives no icon without a YOOtheme style, whatever the database answers', function (mixed $styles) {
     dashboardWith($styles);

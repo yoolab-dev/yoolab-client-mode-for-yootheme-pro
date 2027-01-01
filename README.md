@@ -134,6 +134,13 @@ would notice it going wrong; the run names each change that got through. How to 
 stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and CI runs it
 in its own job.
 
+**Languages.** English is the source and the fallback; Brazilian Portuguese, Spanish and German ship with the plugin.
+The builder and the texts both CMSs share are in `modules/clientmode/languages/<locale>.json` (the English text is the
+key), what only WordPress shows in `build/wordpress/languages/` (after a change: `msgfmt -c -o <name>.mo <name>.po`), what
+only Joomla shows in `build/joomla/language/`. `languages/client.json` and `languages/client/<locale>.json` are something
+else: they replace a few of YOOtheme's own texts, for a client only. `tests/Unit/TextsTest.php` fails when a text lacks a
+translation. A text only says what was refused; nothing is allowed or refused because of one.
+
 **The lab** ([`tests/e2e/`](tests/e2e/README.md), local only: YOOtheme Pro is commercial) has five sites. Two of them run the
 newest PHP, set to report everything; every suite fails when PHP logs anything that names the plugin.
 

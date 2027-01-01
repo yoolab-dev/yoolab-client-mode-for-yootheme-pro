@@ -23,7 +23,7 @@ spl_autoload_register(static function (string $class): void {
     $yootheme = class_exists(YOOtheme\Application::class, false);
     $classes = [
         'ClientMode\\' => ['Access', 'Audience', 'Content', 'EditorData', 'ElementType', 'Guard', 'LayoutGuard', 'LayoutMerger', 'Link', 'Listener\\EditorAssets',
-            'Listener\\ElementTypes', 'Log', 'Markup', 'PageRequest', 'Refusal', 'StructureChanged', 'Svg', 'ThemeVersion', 'Typed', 'Value', 'ValueRefused'],
+            'Listener\\ElementTypes', 'Log', 'Markup', 'PageRequest', 'Refusal', 'StructureChanged', 'Svg', 'Texts', 'ThemeVersion', 'Translations', 'Typed', 'Value', 'ValueRefused'],
         ...($joomla
             ? ['ClientMode\\Joomla\\' => ['Articles', 'ContentGuard', 'Db', 'EditorSession', 'Entry', 'JoomlaAudience', 'PreviewGuard', 'RouteGuard', 'Sanitizer',
                 ...($yootheme ? ['ClientSession'] : [])]] // extends a class of YOOtheme

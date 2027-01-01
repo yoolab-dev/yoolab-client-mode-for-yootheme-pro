@@ -10,6 +10,7 @@ use ClientMode\Typed;
 use ClientMode\Access;
 use ClientMode\LayoutGuard;
 use ClientMode\PageRequest;
+use ClientMode\Texts;
 use ClientMode\ThemeVersion;
 use ClientMode\ValueRefused;
 use YOOtheme\Builder;
@@ -42,11 +43,11 @@ final class RouteGuard
         }
 
         $access = Access::forRoute($request->getMethod(), $route->getPath());
-        $request->abortIf($access === Access::Refuse, 403, 'Insufficient User Rights.');
+        $request->abortIf($access === Access::Refuse, 403, self::text('Insufficient User Rights.'));
         $request->abortIf(
             !ThemeVersion::supported($this->config->get('theme.version')),
             403,
-            'Client Mode needs YOOtheme Pro ' . ThemeVersion::MINIMUM . ' or newer.',
+            self::text('Client Mode needs YOOtheme Pro %s or newer.', ThemeVersion::MINIMUM),
         );
         if ($access === Access::EmptyList) {
             return $this->response->withJson([]);
@@ -74,19 +75,25 @@ final class RouteGuard
         return $this->response->withJson(array_values($pages));
     }
 
+    /** In the client's language. Only what is refused already is put into words: nothing is decided by a translation. */
+    private static function text(string $english, string ...$values): string
+    {
+        return (new Texts(determine_locale()))->get($english, ...$values);
+    }
+
     private function guardSave(Request $request): Request
     {
         $page = PageRequest::decode($request->getParam('page'), $request->getParam('overwrite'));
         $post = $page === null ? null : get_post($page->id);
         if ($page === null || !$post instanceof \WP_Post) {
-            $request->abort(400, 'Invalid page.');
+            $request->abort(400, self::text('Invalid page.'));
         }
-        $request->abortIf(!current_user_can('edit_post', $page->id), 403, 'Insufficient User Rights.');
+        $request->abortIf(!current_user_can('edit_post', $page->id), 403, self::text('Insufficient User Rights.'));
         // YOOtheme publishes whatever it saves; a client without publishing rights must not get around that.
         $request->abortIf(
             $post->post_status === 'publish' && !current_user_can(Typed::string(get_post_type_object($post->post_type)->cap->publish_posts ?? '') ?: 'do_not_allow'),
             403,
-            'Insufficient User Rights.',
+            self::text('Insufficient User Rights.'),
         );
 
         try {
@@ -100,10 +107,10 @@ final class RouteGuard
                 get_current_user_id(),
             );
         } catch (ValueRefused $e) {
-            $request->abort(422, $e->getMessage());
+            $request->abort(422, self::text($e->text, $e->value));
         }
         if ($layout === null) {
-            $request->abort(422, 'Not saved. This page was changed while you had it open. Copy your new texts, reload the page and enter them again.');
+            $request->abort(422, self::text('Not saved. This page was changed while you had it open. Copy your new texts, reload the page and enter them again.'));
         }
 
         ContentGuard::$saving = $page->id;

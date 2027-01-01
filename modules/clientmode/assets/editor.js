@@ -16,6 +16,13 @@ const OPEN = 'yoolab_client_open';
 const BOUND = 'yoolab_client_bound_';
 const client = window.yootheme?.customizer?.clientmode?.client === true;
 
+// YOOtheme's translator, which every one of its components has. English until the first one is there.
+let translator;
+function translate(text, values = {}) {
+    translator ??= [...document.querySelectorAll('div')].find((el) => typeof el.__vue__?.$t === 'function')?.__vue__;
+    return translator ? translator.$t(text, values) : text.replace(/%(\w+)%/g, (all, key) => values[key] ?? all);
+}
+
 function sign(h, title, direction, modifier = '') {
     const attrs = { role: 'img', 'aria-label': title };
     // For a client a click on the sign opens the element (editor.css), whose panel says the same: no target of its own.
@@ -29,7 +36,7 @@ const ReleasedIcon = {
     name: 'YoolabClientIcon',
     props: { node: { type: Object, default: null }, tooltipDirection: { type: String, default: 'bottom' } },
     render(h) {
-        return sign(h, client ? 'You can edit this' : 'Clients can edit this', this.tooltipDirection);
+        return sign(h, client ? translate('You can edit this') : translate('Clients can edit this'), this.tooltipDirection);
     },
 };
 
@@ -38,7 +45,7 @@ const LockedIcon = {
     name: 'YoolabClientLocked',
     props: ReleasedIcon.props,
     render(h) {
-        const title = client ? 'Managed by your agency' : 'Kept locked for clients';
+        const title = client ? translate('Managed by your agency') : translate('Kept locked for clients');
         return sign(h, title, this.tooltipDirection, ' yoolab-client-icon-locked');
     },
 };
@@ -83,7 +90,7 @@ function explainMark({ origin } = {}, fields) {
     const around = lineage(node, builder).slice(1);
     const from = carrier(around, MARK);
     const lockedBy = carrier(around, LOCK);
-    const name = (n) => builder.type(n)?.title ?? 'element';
+    const name = (n) => translate(builder.type(n)?.title ?? 'element');
     const drop = (mark) => {
         const at = fields.findIndex((field) => field.name === mark);
         if (at >= 0) {
@@ -101,9 +108,9 @@ function explainMark({ origin } = {}, fields) {
     }
     const field = fields.find((f) => f.name === MARK);
     if (field && lockedBy) {
-        field.description = `No effect here: "Keep locked" is ticked on the ${name(lockedBy)} around it.`;
+        field.description = translate('No effect here: "Keep locked" is ticked on the %element% around it.', { element: name(lockedBy) });
     } else if (field && from) {
-        field.description = `Already released: "Client can edit" is ticked on the ${name(from)} around it.`;
+        field.description = translate('Already released: "Client can edit" is ticked on the %element% around it.', { element: name(from) });
     }
 }
 
@@ -137,9 +144,10 @@ function attach(bus) {
 // them or correct the value and save again. 401 is YOOtheme's own: it asks to sign in again.
 async function explain(response) {
     const answer = await response.clone().json().catch(() => null);
-    const text = typeof answer === 'string' && answer.startsWith('Not saved.')
+    // Our own answers begin with these words, in the language of the editor.
+    const text = typeof answer === 'string' && ['Not saved.', translate('Not saved.')].some((start) => answer.startsWith(start))
         ? answer
-        : `Not saved (error ${response.status}). Copy your new texts and ask your agency.`;
+        : translate('Not saved (error %code%). Copy your new texts and ask your agency.', { code: response.status });
     const message = document.createElement('span');
     message.textContent = text;
     window.UIkit?.notification({ message: message.outerHTML, status: 'danger', pos: 'top-center', timeout: 0, group: 'yoolab-client' });
