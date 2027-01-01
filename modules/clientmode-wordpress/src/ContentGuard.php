@@ -158,9 +158,13 @@ final class ContentGuard
     /** `load-revision.php`: WordPress' own revision screen reports a restore as done whatever was stored. */
     public static function restore(): void
     {
-        // Reading only; WordPress checks the nonce before it restores.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $revision = ($_REQUEST['action'] ?? '') === 'restore' ? wp_get_post_revision(absint($_REQUEST['revision'] ?? 0)) : null;
+        // Reading only; WordPress checks the nonce before it restores. The number is read as WordPress reads it
+        // (revision.php): absint(), of a list too. A variable, because WordPress takes it by reference.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $sent = $_REQUEST['revision'] ?? 0;
+        $id = absint(is_array($sent) || is_string($sent) ? $sent : 0);
+        $revision = ($_REQUEST['action'] ?? '') === 'restore' ? wp_get_post_revision($id) : null;
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
         if (!$revision instanceof \WP_Post || !WordpressAudience::current()) {
             return;
         }

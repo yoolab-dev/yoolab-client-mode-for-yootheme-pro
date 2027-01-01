@@ -11,7 +11,6 @@ use ClientMode\Guard;
 use Joomla\CMS\Event\Model\PrepareDataEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
-use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 use YOOtheme\Metadata;
 use YOOtheme\Theme\Joomla\Listener\LoadArticleForm;
@@ -86,15 +85,18 @@ final class Entry
     /** The YOOtheme style, the site's default one first. */
     private static function templateStyle(): ?int
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->createQuery()
+        $db = Db::get();
+        $query = Db::query($db)
             ->select($db->quoteName(['id', 'params']))
-            ->from($db->quoteName('#__template_styles'))
-            ->where($db->quoteName('client_id') . ' = 0')
-            ->order($db->quoteName('home') . ' DESC');
-        foreach ($db->setQuery($query)->loadObjectList() as $style) {
-            if ((new Registry($style->params))->get('yootheme')) {
-                return Typed::int($style->id);
+            ->from(Db::name($db, '#__template_styles'))
+            ->where(Db::name($db, 'client_id') . ' = 0')
+            ->order(Db::name($db, 'home') . ' DESC');
+        // loadObjectList() declares "mixed": a result that is no list gives no style.
+        $styles = $db->setQuery($query)->loadObjectList();
+        foreach (is_array($styles) ? $styles : [] as $style) {
+            $style = Typed::map($style);
+            if ((new Registry($style['params'] ?? ''))->get('yootheme')) {
+                return Typed::int($style['id'] ?? 0);
             }
         }
 

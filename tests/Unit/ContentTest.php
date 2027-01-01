@@ -103,3 +103,15 @@ it('gives a field without a label its placeholder as one', function () use ($typ
 it('leaves types without fields alone', function () {
     expect(ElementType::filter(['name' => 'x'], true))->toBe(['name' => 'x']);
 });
+
+it('takes an editor field as content under its two names only', function (string $name, ?string $kind) {
+    expect(Content::kind('headline', $name, ['type' => 'editor']))->toBe($kind);
+})->with([['content', 'html'], ['dialog', 'html'], ['footer', null], ['title', null]]);
+
+it('finds no content field in an element that holds code, whatever its fields are called', function (string $type) {
+    $fields = ['content' => ['type' => 'editor'], 'title' => [], 'image' => ['type' => 'image']];
+
+    expect(Content::fields(['name' => $type, 'fields' => $fields]))->toBe([])
+        ->and(Content::fields(['name' => 'panel', 'fields' => $fields]))->toBe(['content' => 'html', 'title' => 'text', 'image' => 'image'])
+        ->and(Content::fields(['fields' => $fields]))->toBe(['content' => 'html', 'title' => 'text', 'image' => 'image']);
+})->with(['html', 'code']);

@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2027-01-01
+
+### Changed
+
+- **WordPress 7.2 or newer is required** (it was 6.7). A site on an older WordPress keeps the version it has and gets no
+  further updates, security fixes included: update WordPress first.
+- **Joomla: new versions are offered on Joomla 5.4 and on 6.2 or newer only.** The installer already asks for Joomla 5.4.12
+  or 6.2.2. A site on Joomla 6.0 or 6.1 is no longer offered an update that it would refuse to install.
+- The code is now checked against WordPress's and Joomla's own code, on both Joomla lines, and for functions they have
+  deprecated; it was checked against signatures written by hand. Where a CMS promises less than those signatures did, the
+  code now checks what it gets. Nothing changes on your site.
+- Development: the unit tests are now tested themselves. `composer mutate` puts some 960 small faults into the core (what a
+  client may open, which values are taken from what the browser sends, how they are cleaned) and the update notice, one at a
+  time, and fails when the tests notice fewer than 85 % of them. Nothing changes on your site.
+- Development: a deprecation or a notice now fails the unit tests on every PHP. The test lab has two more sites, a
+  WordPress on PHP 8.6 and a Joomla on PHP 8.5, where every suite fails when PHP reports anything about the plugin. The
+  upgrade test proves on real sites that a site one step below the minimum is refused. The lab's images get their updates
+  like every other dependency. Nothing changes on your site.
+- Development: the builder is now tested in Chrome, Firefox and WebKit with the keyboard and with axe-core, for the agency
+  and for a client, against YOOtheme's builder without the plugin. Nothing changes on your site.
+- Development: the browsers and the upgrade test can run at the same time, each on its own copy of the lab (`LANE=<n>`).
+  Nothing changes on your site.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed

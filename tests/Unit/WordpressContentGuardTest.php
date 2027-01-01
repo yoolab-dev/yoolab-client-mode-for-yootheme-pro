@@ -23,7 +23,8 @@ beforeEach(function () {
 
 afterEach(function () {
     ContentGuard::$saving = 0;
-    unset($GLOBALS['cm_posts']);
+    unset($GLOBALS['cm_posts'], $GLOBALS['cm_revisions'], $GLOBALS['cm_revisions_asked']);
+    $_REQUEST = [];
     ini_set('error_log', (string) $this->log);
 });
 
@@ -60,3 +61,38 @@ it('guards attachments too, and leaves their normal text alone', function () {
         ->and(guarded('A photo of "us" <em>here</em>', $attachment, 9))->toBe('A photo of "us" <em>here</em>')
         ->and(guarded('A photo', $attachment, 0))->toBe('A photo');
 });
+
+it('refuses to restore a revision that holds another layout, before WordPress reports it as done', function () {
+    $GLOBALS['cm_revisions'] = [15 => new WP_Post(7, '<!-- {"type":"layout","v":0} -->')];
+    $_REQUEST = ['action' => 'restore', 'revision' => '15'];
+
+    expect(fn() => ContentGuard::restore())->toThrow(RuntimeException::class, htmlspecialchars(ClientMode\Refusal::CONTENT, ENT_QUOTES));
+});
+
+it('lets a revision with the stored layout through, and a request that restores nothing', function (array $request) {
+    $GLOBALS['cm_revisions'] = [15 => new WP_Post(7, "<p>Older text</p>\n<!-- {\"type\":\"layout\",\"v\":1} -->"), 16 => new WP_Post(7, '<!-- {"type":"layout","v":0} -->')];
+    $_REQUEST = $request;
+    ContentGuard::restore();
+
+    expect(true)->toBeTrue();
+})->with([
+    'the same layout' => [['action' => 'restore', 'revision' => '15']],
+    'another action' => [['action' => 'diff', 'revision' => '16']],
+    'no action' => [['revision' => '16']],
+    'a revision that does not exist' => [['action' => 'restore', 'revision' => '99']],
+]);
+
+it('reads the number of the revision as WordPress reads it, so both look at the same one', function (mixed $sent, int $asked) {
+    $_REQUEST = ['action' => 'restore'] + ($sent === null ? [] : ['revision' => $sent]);
+    ContentGuard::restore();
+
+    expect($GLOBALS['cm_revisions_asked'])->toBe([$asked]);
+})->with([
+    'a number' => ['15', 15],
+    'a number followed by text' => ['15abc', 15],
+    'a negative number' => ['-15', 15],
+    'text' => ['abc', 0],
+    'a list: WordPress reads 1' => [['x'], 1],
+    'an empty list' => [[], 0],
+    'nothing' => [null, 0],
+]);

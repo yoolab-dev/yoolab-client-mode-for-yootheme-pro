@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use ClientMode\Joomla\JoomlaAudience;
 use ClientMode\Joomla\PreviewGuard;
+use ClientMode\Tests\FakeApplication;
 use ClientMode\Tests\FakeInput;
 use ClientMode\Tests\FakeSite;
 use Joomla\CMS\Factory;
+use Joomla\CMS\User\UserFactoryInterface;
 use YOOtheme\Config;
 
 use function YOOtheme\app;
@@ -25,11 +27,16 @@ function previewed(string $customizer, string $token = 'client'): mixed
 }
 
 beforeEach(function () {
+    $this->log = (string) tempnam(sys_get_temp_dir(), 'clientmode');
+    ini_set('error_log', $this->log);
+    Factory::$services = [];
     JoomlaAudience::$groups = [10];
     JoomlaAudience::$previewer = null;
 });
 
 afterEach(function () {
+    unlink($this->log);
+    Factory::$services = [];
     JoomlaAudience::$groups = [];
     JoomlaAudience::$previewer = null;
 });
@@ -72,4 +79,44 @@ it('keeps only the page after YOOtheme has read the request', function () {
     previewed('');
     PreviewGuard::keepPage();
     expect($config->get('req.customizer'))->toBe(['page' => ['id' => 3], 'admin' => true, 'user_id' => 5]);
+});
+
+it('remembers the client and replaces the session of the browser', function () {
+    $site = Factory::$application = new FakeSite(new FakeInput(['customizer_session' => 'client', 'customizer' => '']));
+    $site->session = ['yootheme_session' => ['config' => ['custom_js' => 'of the agency'], 'admin' => true, 'user_id' => 1]];
+    PreviewGuard::dropSettings();
+
+    expect(JoomlaAudience::$previewer?->id)->toBe(5)
+        ->and($site->session)->toBe(['yootheme_session' => ['config' => [], 'admin' => true, 'user_id' => 5]]);
+    expect(file_get_contents($this->log))->toBe('');
+});
+
+it('shows what is stored, and still shows the page, when Joomla cannot say who previews', function () use ($settings) {
+    Factory::$services[UserFactoryInterface::class] = new stdClass();
+    $site = Factory::$application = new FakeSite(new FakeInput(['customizer_session' => 'client', 'customizer' => base64_encode($settings)]));
+    $site->session = ['yootheme_session' => ['config' => ['custom_js' => 'x']]];
+    PreviewGuard::dropSettings();
+
+    expect($site->post->get('customizer'))->toBe('')
+        ->and($site->session)->toBe(['yootheme_session' => null])
+        ->and(JoomlaAudience::$previewer)->toBeNull();
+    expect((string) file_get_contents($this->log))->toContain('"where":"preview session","error":"UnexpectedValueException","message":"Joomla has no user factory"');
+});
+
+it('shows what is stored when the application Joomla hands out has no session to replace', function () use ($settings) {
+    $app = Factory::$application = new FakeApplication(new FakeInput(['customizer_session' => 'client', 'customizer' => base64_encode($settings)]));
+    PreviewGuard::dropSettings();
+
+    expect($app->post->get('customizer'))->toBe('');
+    expect((string) file_get_contents($this->log))->toContain('"where":"preview session","error":"UnexpectedValueException","message":"Joomla has no session"');
+});
+
+it('does nothing outside the front end', function () use ($settings) {
+    $admin = Factory::$application = new FakeSite(new FakeInput(['customizer_session' => 'client', 'customizer' => base64_encode($settings)]));
+    $admin->client = 'administrator';
+    PreviewGuard::dropSettings();
+
+    expect($admin->post->get('customizer'))->toBe(base64_encode($settings))
+        ->and($admin->session)->toBe([])
+        ->and(JoomlaAudience::$previewer)->toBeNull();
 });

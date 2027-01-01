@@ -33,3 +33,15 @@ it('takes dates and coordinates in their own form only', function () {
         expect(Value::location($place))->toBe('');
     }
 });
+
+it('takes a value with spaces around it, and stores it without them', function () {
+    expect(Value::embed("  https://youtu.be/abcdefghijk \n"))->toBe('https://youtu.be/abcdefghijk')
+        ->and(Value::embed(' https://vimeo.com/123456 '))->toBe('https://vimeo.com/123456')
+        ->and(Value::date(" 2027-01-31\n"))->toBe('2027-01-31')
+        ->and(Value::location(" 48.2, 16.3\t"))->toBe('48.2, 16.3');
+});
+
+it('names a refused value for the client, cut to a line', function () {
+    expect(ClientMode\ValueRefused::of('link', '  ' . str_repeat('a', 100) . '  ')->getMessage())->toBe('Not saved. This link cannot be used: ' . str_repeat('a', 79) . '…')
+        ->and(ClientMode\ValueRefused::of('date', ' tomorrow ')->getMessage())->toBe('Not saved. This is not a date: tomorrow');
+});

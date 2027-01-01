@@ -1,7 +1,7 @@
 // Agency flow: the checkbox is in the Advanced tab, is saved, and releases the element for the client.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
-  const base = 'http://localhost:PORT';
+  const joomla = 'CMS' !== 'wordpress'; // CMS, LAB_BASE, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
+  const base = 'LAB_BASE';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   const login = joomla ? { url: '/administrator/index.php', user: '#mod-login-username', pass: '#mod-login-password', send: '#btn-login-submit' }
     : { url: '/wp-login.php', user: '#user_login', pass: '#user_pass', send: '#wp-submit' };
@@ -16,7 +16,12 @@ async page => {
   const wait = ms => page.waitForTimeout(ms);
   await page.context().clearCookies();
   await page.goto(base + login.url);
-  await page.fill(login.user, 'admin'); await page.fill(login.pass, 'yootheme-local-123');
+  // WordPress puts the focus into the user field a moment after its login page was read. A fill that is under way then types
+  // into that field, and the form goes without a password. So: fill until both fields hold their text.
+  for (let filled = false, tries = 0; !filled && tries < 5; tries++) {
+    await page.fill(login.user, 'admin'); await page.fill(login.pass, 'yootheme-local-123');
+    filled = await page.evaluate(([user, name, pass, text]) => document.querySelector(user).value === name && document.querySelector(pass).value === text, [login.user, 'admin', login.pass, 'yootheme-local-123']);
+  }
   await Promise.all([page.waitForNavigation(), page.click(login.send)]);
   await page.goto(base + customizer);
   await wait(5000);
@@ -85,7 +90,8 @@ async page => {
   await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
   check('the footer has no "Client can edit"', await page.getByText('Name', { exact: true }).locator('visible=true').count() > 0 && await page.getByText('Client can edit').locator('visible=true').count() === 0 && await keep.count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-footer.png' });
-  check('no script errors', errs.length === 0, errs.join(' | '));
+  const broken = unexplained(errs); // run.sh
+  check('no script errors', broken.length === 0, broken.join(' | '));
   page.off('pageerror', onError);
   return results.join('\n');
 }

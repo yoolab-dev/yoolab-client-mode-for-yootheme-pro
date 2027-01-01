@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Server-side checks: every request goes straight to the server, no editor UI.
 
-Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [wordpress|joomla|joomla54] [plant]. Resets the
+Run through tests/e2e/run.sh, or alone after it: python3 tests/e2e/attack.py [a site of the lab] [plant]. Resets the
 page before each group. "plant" only leaves a client's hostile values on the page, for the browser (ui-visitor.js). The first groups are the same for both CMSs; the last ones cover what only that CMS has.
 """
 
@@ -10,7 +10,6 @@ import copy
 import html as html_lib
 import json
 import re
-import subprocess
 import sys
 import time
 import urllib.parse
@@ -19,12 +18,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
+from site_under_test import JOOMLA, TARGET, log_mark, php_log, seed, wp  # noqa: E402
 from yt import customizer_data  # noqa: E402
 
-COMPOSE = [str(Path(__file__).parent / "lab/compose.sh")]
-TARGET = (sys.argv[1:] or ["wordpress"])[0]
-JOOMLA = TARGET != "wordpress"
-Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+Session = yt.session_for(TARGET)
 results = []
 
 
@@ -33,45 +30,18 @@ def check(name, ok, detail=""):
     print(f"{'PASS' if ok else 'FAIL'}  {name}" + ("" if ok else f"  -> {str(detail)[:300]}"))
 
 
-def wp(*args):
-    out = subprocess.run(
-        [*COMPOSE, "run", "--rm", "-T", "wp-cli", "wp", *args],
-        capture_output=True, text=True, check=True,
-    )
-    return out.stdout
-
-
-def joomla(*args):
-    command = [*COMPOSE, "exec", "-T", TARGET, "php", "/tests/seed-joomla.php"]
-    return subprocess.run([*command, *args], capture_output=True, text=True, check=True).stdout
-
-
-def log_lines():
-    """What this plugin wrote to the PHP error log: a file on WordPress, the container's output on Joomla."""
-    command = ["logs", "--no-log-prefix", TARGET] if JOOMLA else ["exec", "-T", TARGET, "cat", "wp-content/debug.log"]
-    out = subprocess.run([*COMPOSE, *command], capture_output=True, text=True, check=True)
-    return [json.JSONDecoder().raw_decode(line[line.index("{"):])[0] for line in (out.stdout + out.stderr).splitlines() if '{"plugin":"clientmode"' in line]
-
-
-def log_size():
-    return len(log_lines())
-
-
 def log_since(mark):
-    if JOOMLA:
-        time.sleep(1)  # Docker collects the output with a delay
-    return log_lines()[mark:]
+    """What this plugin wrote to the PHP error log since then."""
+    return [json.JSONDecoder().raw_decode(line[line.index("{"):])[0] for line in php_log(mark).splitlines() if '{"plugin":"clientmode"' in line]
 
 
 def reset():
-    if JOOMLA:
-        return int(joomla().strip().splitlines()[-1])
-    return int(wp("eval-file", "/tests/seed-wordpress.php").strip().splitlines()[-1])
+    return int(seed().strip().splitlines()[-1])
 
 
 def stored():
     if JOOMLA:
-        row = json.loads(joomla("state"))
+        row = json.loads(seed("state"))
         return row["introtext"] + "\n" + row["fulltext"]
     return wp("post", "get", str(PID), "--field=post_content")
 
@@ -154,7 +124,7 @@ FOLDER = "images" if JOOMLA else "wp-content/uploads"
 PID = reset()
 PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
 if JOOMLA:
-    yt.STYLE = int(joomla("style"))
+    yt.STYLE = int(seed("style"))
 client = Session("client")
 if sys.argv[2:] == ["plant"]:
     sys.exit(0 if plant() == [200, 422, 200] else 1)
@@ -383,12 +353,12 @@ q["content"]["children"][0]["props"]["padding"] = "large"
 status, _ = admin.save(q)
 check("agency still saves freely", status == 200 and "Agency edit" in stored(), status)
 column(keep)[0]["props"]["content"] = "Late client edit"
-mark = log_size()
+mark = log_mark()
 status, body = client.save(keep)
 check("no save is logged while YOOtheme asks about a newer version", "client_save" not in [x["event"] for x in log_since(mark)], log_since(mark))
 check("client is told about a newer version", "hasCollision" in body and "Agency edit" in stored(), (status, body))
 column(keep)[1]["props"]["content"] = "<p>Late unreleased edit</p>"
-mark = log_size()
+mark = log_mark()
 status, body = client.save(keep, overwrite=True)
 check("the save itself is logged once", [(x["page"], x["changed"]) for x in log_since(mark) if x["event"] == "client_save"] == [(PID, 1)], log_since(mark))
 raw = stored()
@@ -420,7 +390,7 @@ def wordpress_doors():
     print("\n# Around the builder: WordPress' own editor and REST API")
     PID = reset(); before = stored()
     layout = '<!-- {"type":"layout","children":[{"type":"section","children":[{"type":"row","children":[{"type":"column","children":[{"type":"html","props":{"content":"RESTHACK"}}]}]}]}]} -->'
-    mark = log_size()
+    mark = log_mark()
     status, body = client.rest(f"pages/{PID}", {"content": layout})
     check("REST cannot replace a builder page, and says so", status == 403 and "Not saved." in body and stored() == before, (status, body))
     check("...and it is in the log once", [(x["event"], x["page"]) for x in log_since(mark)] == [("content_refused", PID)], log_since(mark))
@@ -453,7 +423,7 @@ def wordpress_doors():
     old = [r["id"] for r in json.loads(client.rest(f"pages/{PID}/revisions?context=edit")[1]) if "Version two" not in r["content"]["raw"]][0]
     _, html = client.request(f"/wp-admin/revision.php?revision={old}")
     nonce = re.search(rf"revision={old}(?:&amp;|&|\\u0026)action=restore(?:&amp;|&|\\u0026)_wpnonce=(\w+)", html)
-    mark = log_size()
+    mark = log_mark()
     status, body = client.request(f"/wp-admin/revision.php?revision={old}&action=restore&_wpnonce={nonce.group(1) if nonce else ''}")
     check("...and it is in the log", [x["event"] for x in log_since(mark)] == ["content_refused"], log_since(mark))
     check("restoring a version is refused with a reason", nonce and status == 403 and "ask your agency" in body and stored() == before, (bool(nonce), status, body))
@@ -609,20 +579,20 @@ def joomla_doors():
 
     PID = reset()
     before = stored()
-    raw = json.loads(joomla("state"))
+    raw = json.loads(seed("state"))
     own = raw["introtext"] + raw["fulltext"]
     opened, (status, _) = client.article_form(PID, {"jform[title]": "Client page renamed", "jform[articletext]": own})
-    row = json.loads(joomla("state"))
+    row = json.loads(seed("state"))
     check("article form: title is saved", opened and row["title"] == "Client page renamed" and stored() == before, (opened, status, row["title"]))
     for label, text in (("replace", "<p>FORMHACK</p>" + layout), ("remove", "<p>plain</p>")):
         _, (status, body) = client.article_form(PID, {"jform[articletext]": text})
         check(f"article form cannot {label} the layout, and says so", stored() == before and "can only be changed with" in body, (status, len(body)))
     copy_title = f"Form copy {time.time_ns()}"
     client.article_form(PID, {"jform[articletext]": layout, "jform[title]": copy_title, "jform[alias]": ""}, "article.save2copy")
-    copy_row = joomla("find", copy_title)
+    copy_row = seed("find", copy_title)
     check("save as copy cannot carry another layout", copy_row.strip() == "null", copy_row)
     _, (status, body) = client.article_form(PID, {"jform[articletext]": own, "jform[title]": copy_title, "jform[alias]": ""}, "article.save2copy")
-    check("a builder article cannot be copied, and says so", joomla("find", copy_title).strip() == "null" and "only your agency can copy" in body, status)
+    check("a builder article cannot be copied, and says so", seed("find", copy_title).strip() == "null" and "only your agency can copy" in body, status)
 
     def articles(session, task, data):
         page = f"{client.ADMIN}?option=com_content&view=articles"
@@ -632,7 +602,7 @@ def joomla_doors():
     status, body = articles(client, "article.batch", {"batch[category_id]": 2, "batch[move_copy]": "c"})
     check("batch copy is refused with a reason", "only your agency can copy" in body, (status, len(body)))
     p = load(client); column(p)[0]["props"]["content"] = "Version two"; client.save(p); before = stored()
-    old = joomla("version", str(PID)).strip()
+    old = seed("version", str(PID)).strip()
     form = f"{client.ADMIN}?option=com_content&task=article.edit&id={PID}"
 
     def restore(session):
@@ -657,9 +627,9 @@ def joomla_doors():
     title = f"API article {int(time.time())}"
     article = {"title": title, "catid": 2, "language": "*", "articletext": layout, "metakey": "", "metadesc": ""}
     status, body = client.api("content/articles", article)
-    check("a new article cannot bring its own layout", status == 200 and "FORMHACK" not in joomla("find", title), (status, body))
+    check("a new article cannot bring its own layout", status == 200 and "FORMHACK" not in seed("find", title), (status, body))
     status, body = client.api("content/articles", {**article, "title": title + "b", "articletext": "<p>Normal text</p>"})
-    check("normal articles still work", status == 200 and "Normal text" in joomla("find", title + "b"), (status, body))
+    check("normal articles still work", status == 200 and "Normal text" in seed("find", title + "b"), (status, body))
 
     print("\n# Other routes")
     for method, route in (("GET", "module"), ("POST", "module"), ("GET", "modules"), ("GET", "positions"), ("GET", "systemcheck"),

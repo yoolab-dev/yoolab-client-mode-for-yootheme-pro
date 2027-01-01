@@ -77,6 +77,10 @@ final class Entry
             wp_make_link_relative(Url::route('customizer', ['section' => 'builder-pages'])),
             wp_make_link_relative(get_admin_url()),
         );
+        // WordPress asks for an address that is not empty; without one there is no way in to offer.
+        if ($slug === '' || $slug === '0') {
+            return;
+        }
         add_menu_page('', self::label(), WordpressAudience::CAPABILITY, $slug, '', 'dashicons-edit-page', 3);
     }
 

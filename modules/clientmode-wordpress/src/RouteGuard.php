@@ -78,7 +78,7 @@ final class RouteGuard
     {
         $page = PageRequest::decode($request->getParam('page'), $request->getParam('overwrite'));
         $post = $page === null ? null : get_post($page->id);
-        if ($page === null || $post === null) {
+        if ($page === null || !$post instanceof \WP_Post) {
             $request->abort(400, 'Invalid page.');
         }
         $request->abortIf(!current_user_can('edit_post', $page->id), 403, 'Insufficient User Rights.');

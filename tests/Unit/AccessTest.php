@@ -28,3 +28,9 @@ it('takes extra routes by method and path', function () {
     expect(Access::forRoute('GET', '/finder', ['GET /finder']))->toBe(Access::Allow)
         ->and(Access::forRoute('POST', '/finder', ['GET /finder']))->toBe(Access::Refuse);
 });
+
+it('answers each list the editor asks for on start with an empty one', function (string $path) {
+    expect(Access::forRoute('GET', $path))->toBe(Access::EmptyList)
+        ->and(Access::forRoute('get', trim($path, '/') . '/'))->toBe(Access::EmptyList)
+        ->and(Access::forRoute('POST', $path))->toBe(Access::Refuse);
+})->with(['/theme/styles', '/builder/library', '/builder/schema']);

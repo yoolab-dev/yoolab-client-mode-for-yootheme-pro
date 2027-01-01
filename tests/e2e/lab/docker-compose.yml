@@ -1,12 +1,15 @@
-# Client Mode's own e2e lab: WordPress, Joomla 6 and Joomla 5.4, each with YOOtheme Pro. Local only;
-# every credential here is a throwaway. Start and install with ./setup.sh, remove with
+# Client Mode's own e2e lab: WordPress, and a Joomla site for every line that Joomla still maintains (6 and 5.4), each with
+# YOOtheme Pro. Local only; every credential here is a throwaway. Start and install with ./setup.sh, remove with
 # `./compose.sh down -v`. It has its own project name, volumes and ports, so it disturbs no other stack.
 #   WordPress http://localhost:8850 · Joomla 6 http://localhost:8851 · Joomla 5.4 http://localhost:8852
+#   On the newest PHP of the official images: WordPress http://localhost:8853 (8.6) · Joomla 6 http://localhost:8854 (8.5)
 #   (admin / yootheme-local-123)
+# LANE=1, 2, … (see compose.sh): another copy of all of it, on 127.0.0.2, 127.0.0.3, … with the same ports.
 # Gap vs. a real site: fresh installs with one test page, no HTTPS, no page cache, one shared database server.
 name: clientmode-hardening-lab
 
 x-joomla: &joomla
+  cpuset: "0-7"
   depends_on:
     db: { condition: service_healthy }
 
@@ -21,6 +24,7 @@ x-joomla-env: &joomla-env
   JOOMLA_ADMIN_PASSWORD: yootheme-local-123
   JOOMLA_ADMIN_EMAIL: admin@example.test
 
+# PHP's messages go to wp-content/debug.log, where the suites read them. With WORDPRESS_DEBUG WordPress reports everything.
 x-wp-env: &wp-env
   WORDPRESS_DB_HOST: db
   WORDPRESS_DB_USER: root
@@ -31,10 +35,14 @@ x-wp-env: &wp-env
 
 services:
   db:
+    cpuset: "0-7"
     image: mariadb:lts@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
     environment:
       MARIADB_ROOT_PASSWORD: lab-local
       MARIADB_DATABASE: wordpress
+    # A copy (LANE) does not wait for the disk after every write; only a crash could lose data. The lab itself keeps the
+    # default, and so does a load test.
+    command: mariadbd ${LAB_DB_OPTIONS:-}
     volumes: [db:/var/lib/mysql]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -42,16 +50,20 @@ services:
       retries: 40
 
   wordpress:
+    cpuset: "0-7"
     image: wordpress:7.2.0-php8.4-apache@sha256:0e2cddfaa14243973d6954a01d82f73e6c493cb350b4458a1a9230694118b311
     depends_on:
       db: { condition: service_healthy }
-    ports: ["127.0.0.1:8850:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8850:80"]
     environment: *wp-env
     volumes: [wp-html:/var/www/html]
 
-  wp-cli:
+  wp-cli: &wp-cli
+    cpuset: "0-7"
     image: wordpress:cli-php8.4@sha256:7da175c88b14338ff0ca9ae97171681b4c6254bec45a0c74fc8e939381835165
     profiles: [tools]
+    entrypoint: [sleep, infinity] # stays on for `compose.sh exec wp-cli wp …`: a new container per command takes a second
+    init: true # or it takes ten seconds to stop
     user: "33:33"
     depends_on: [wordpress]
     environment: *wp-env
@@ -61,22 +73,65 @@ services:
       - ../../../dist:/dist:ro
       - ..:/tests:ro
 
+  # The newest PHP: deprecations show here first. PHP reports everything (E_ALL) on these two sites, where the suites read
+  # it; the Joomla sites on PHP 8.4 keep the image's shorter list, as real sites do. PHP hands its messages to Apache, which
+  # drops a deprecation as "info" unless told otherwise: without the second file no image ever shows one.
+  wordpress-php86:
+    cpuset: "0-7"
+    image: wordpress:7.2.0-php8.6-apache@sha256:2458404f40501779c5d7951588bf92e029490e648b4914523ef75b9ff4e4dcf6 # PHP 8.6.1
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["${LAB_IP:-127.0.0.1}:8853:80"]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: wordpress86 }
+    volumes: [wp86-html:/var/www/html]
+    configs: &reports-everything
+      - { source: php-reports-everything, target: /usr/local/etc/php/conf.d/zz-lab.ini }
+      - { source: apache-logs-everything, target: /etc/apache2/conf-enabled/zz-lab.conf }
+
+  wp-cli-php86: # wp-cli itself runs on PHP 8.4: only what it starts (install, activate, the fixtures) misses the newest PHP
+    <<: *wp-cli
+    depends_on: [wordpress-php86]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: wordpress86 }
+    volumes:
+      - wp86-html:/var/www/html
+      - ${YOOTHEME_ZIPS:?use compose.sh}/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
+      - ../../../dist:/dist:ro
+      - ..:/tests:ro
+
   joomla:
     <<: *joomla
     image: joomla:latest@sha256:c02ed43cf567752a7d61d1f1f4e449a0065d0ff776e05afbedefb0e86b2c0620 # 6.2.2, PHP 8.4
-    ports: ["127.0.0.1:8851:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8851:80"]
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla6 }
     volumes: [j6-html:/var/www/html, ../../../dist:/dist:ro, ..:/tests:ro]
 
   joomla54:
     <<: *joomla
     build: { context: ., dockerfile: Dockerfile.joomla54 } # 5.4.12, PHP 8.4
-    ports: ["127.0.0.1:8852:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8852:80"]
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla54 }
     volumes: [j54-html:/var/www/html, ../../../dist:/dist:ro, ..:/tests:ro]
+
+  joomla-php85:
+    <<: *joomla
+    image: joomla:6.2.2-php8.5-apache@sha256:51f505ef4223d20f74022b2161d6370cddd09ff3a45ee63ae89054ff3694ab4f # 6.2.2, PHP 8.5.14
+    ports: ["${LAB_IP:-127.0.0.1}:8854:80"]
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla85 }
+    volumes: [j85-html:/var/www/html, ../../../dist:/dist:ro, ..:/tests:ro]
+    configs: *reports-everything
+
+configs:
+  php-reports-everything:
+    content: |
+      error_reporting = E_ALL
+  apache-logs-everything:
+    content: |
+      LogLevel php:info
 
 volumes:
   db:
   wp-html:
+  wp86-html:
   j6-html:
   j54-html:
+  j85-html:

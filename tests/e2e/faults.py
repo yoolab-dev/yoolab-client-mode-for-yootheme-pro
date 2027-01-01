@@ -3,7 +3,8 @@
 halfway does, and some of its functions throw. Every time: visitors get the page, the agency can edit, and a client
 cannot store or read anything the agency did not release. All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54>   (after run.sh, which installs the plugin and the users)
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all>   (all: at the same time)
+  After run.sh, which installs the plugin and the users.
 """
 
 import copy
@@ -12,16 +13,17 @@ import re
 import signal
 import subprocess
 import sys
-import time
-from datetime import datetime, timezone
 from pathlib import Path
+
+if sys.argv[1:2] == ["all"]:
+    sites = [subprocess.Popen([sys.executable, __file__, target]) for target in ("wordpress", "joomla", "joomla54", "wordpress-php86", "joomla-php85")]
+    signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
+    sys.exit(max(abs(one.wait()) for one in sites))
 
 sys.path.insert(0, str(Path(__file__).parent))
 import yt  # noqa: E402
+from site_under_test import DATABASE, JOOMLA, TARGET, inside, log_mark, look_at_files, php_log, seed, shell  # noqa: E402
 
-TARGET = sys.argv[1]
-JOOMLA = TARGET != "wordpress"
-COMPOSE = [str(Path(__file__).parent / "lab/compose.sh")]
 SLUG = "yoolab-client-mode-for-yootheme-pro"
 PLUGIN = "plugins/system/clientmode" if JOOMLA else f"wp-content/plugins/{SLUG}"
 ENTRY = "src/Extension/ClientMode.php" if JOOMLA else f"{SLUG}.php"
@@ -37,37 +39,10 @@ def check(name, ok, detail=""):
         print(f"FAIL  {TARGET} {name}  -> {str(detail)[:400]}", flush=True)
 
 
-def run(*args, **options):
-    return subprocess.run([*COMPOSE, *args], capture_output=True, text=True, check=True, **options).stdout
-
-
-def shell(script, *args):
-    return run("exec", "-T", TARGET, "sh", "-c", script, "sh", *args)
-
-
-def seed(*args):
-    if JOOMLA:
-        return run("exec", "-T", TARGET, "php", "/tests/seed-joomla.php", *args)
-    return run("run", "--rm", "-T", "wp-cli", "wp", "eval-file", "/tests/seed-wordpress.php")
-
-
 def stored():
     if JOOMLA:
         return json.loads(seed("state"))["fulltext"]
-    return run("exec", "-T", "db", "mariadb", "-uroot", "-plab-local", "wordpress", "-N", "--raw", "-e", f"SELECT post_content FROM wp_posts WHERE ID = {PID}").strip()
-
-
-def php_log(since):
-    if JOOMLA:
-        time.sleep(1)  # Docker collects the output with a delay
-        return run("logs", "--no-log-prefix", "--since", since, TARGET) + ""
-    return shell(f"tail -c +{since} wp-content/debug.log 2>/dev/null || true")
-
-
-def log_mark():
-    if JOOMLA:
-        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return str(int(shell("wc -c <wp-content/debug.log 2>/dev/null || echo 0")) + 1)
+    return inside("mariadb", "-uroot", "-plab-local", DATABASE, "-N", "--raw", "-e", f"SELECT post_content FROM wp_posts WHERE ID = {PID}", service="db").strip()
 
 
 def texts(node, found=None):
@@ -97,13 +72,12 @@ def inject(file, function):
         $code = preg_replace("/(function {$function}\([^{;]*\{)/", "$1 throw new \\Error('injected fault');", file_get_contents($file), 1, $n);
         $n === 1 || exit(1);
         rename($file, "$file.fault"); file_put_contents($file, $code);"""
-    run("exec", "-T", TARGET, "php", "-r", code, f"{PLUGIN}/{file}", function)
+    inside("php", "-r", code, f"{PLUGIN}/{file}", function)
 
 
 def look(name, locked):
     """locked: the plugin could not start, so a client gets nothing at all; otherwise only what is guarded."""
-    print(f"{passed} passed, {failed} failed; next: {name}", file=sys.stderr, flush=True)
-    time.sleep(3)  # OPcache looks at files again every 2 s
+    print(f"{TARGET}: {passed} passed, {failed} failed; next: {name}", file=sys.stderr, flush=True)
     mark, before = log_mark(), stored()
 
     status, html = yt.Session.request(visitor, PAGE)
@@ -128,7 +102,7 @@ def look(name, locked):
     client.csrf, client.session = client.csrf or token[0], client.session or token[1]  # an editor that is still open
     hostile = copy.deepcopy(PAGE_DATA)
     texts(hostile["content"])[1]["content"] = "<p>HACKED</p>"
-    status, body = client.save(hostile)
+    status, body = client.save(hostile, overwrite=True)  # or YOOtheme answers that the agency saved meanwhile, and nothing is proven
     check(f"{name}: a client cannot change what is not released", "HACKED" not in stored(), (status, body))
     if locked:
         check(f"{name}: a client's save is refused", status in (403, 500) and stored() == before, (status, body))
@@ -152,7 +126,7 @@ def side_door(name, before):
 
 PID = int(seed().strip().splitlines()[-1])
 PAGE = f"/index.php?option=com_content&view=article&id={PID}" if JOOMLA else "/client-page/"
-Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+Session = yt.session_for(TARGET)
 if JOOMLA:
     yt.STYLE = int(seed("style"))
 repair()
@@ -177,8 +151,8 @@ FAULTS = (
        ("modules/clientmode-wordpress/src/Entry.php", "editable"), ("modules/clientmode-wordpress/src/Entry.php", "link"),
        ("modules/clientmode-wordpress/src/RouteGuard.php", "guardSave"))),
 )
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
 try:
+    look_at_files(every_request=True)
     look("healthy", locked=False)
     for file, function in FAULTS:
         inject(file, function)
@@ -197,5 +171,6 @@ try:
     look("repaired", locked=False)
 finally:
     repair()
+    look_at_files(every_request=False)
 print(f"{TARGET} faults: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

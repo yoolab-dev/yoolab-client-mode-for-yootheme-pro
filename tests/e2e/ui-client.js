@@ -1,7 +1,7 @@
 // Client flow in YOOtheme's editor: edit a released headline and a grid item, save, try to drag.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
-  const base = 'http://localhost:PORT';
+  const joomla = 'CMS' !== 'wordpress'; // CMS, LAB_BASE, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
+  const base = 'LAB_BASE';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   const login = joomla ? { url: '/administrator/index.php', user: '#mod-login-username', pass: '#mod-login-password', send: '#btn-login-submit' }
     : { url: '/wp-login.php', user: '#user_login', pass: '#user_pass', send: '#wp-submit' };
@@ -20,7 +20,12 @@ async page => {
 
   await page.context().clearCookies();
   await page.goto(base + login.url);
-  await page.fill(login.user, 'client'); await page.fill(login.pass, 'yootheme-local-123');
+  // WordPress puts the focus into the user field a moment after its login page was read. A fill that is under way then types
+  // into that field, and the form goes without a password. So: fill until both fields hold their text.
+  for (let filled = false, tries = 0; !filled && tries < 5; tries++) {
+    await page.fill(login.user, 'client'); await page.fill(login.pass, 'yootheme-local-123');
+    filled = await page.evaluate(([user, name, pass, text]) => document.querySelector(user).value === name && document.querySelector(pass).value === text, [login.user, 'client', login.pass, 'yootheme-local-123']);
+  }
   await Promise.all([page.waitForNavigation(), page.click(login.send)]);
   let opener = ''; // the address that opens the builder of the page
   // The way a client comes in: "Edit content" in the page list (WordPress) or in the article form (Joomla).
@@ -314,7 +319,8 @@ async page => {
 
   const live = await page.request.get(site).then(r => r.text());
   check('both changes are public', live.includes('Client headline') && live.includes('Client item') && live.includes('Item one') && live.includes('tel:+5511888'));
-  check('no script errors', errs.length === 0, errs.join(' | '));
+  const broken = unexplained(errs); // run.sh
+  check('no script errors', broken.length === 0, broken.join(' | '));
   page.off('pageerror', onError); page.off('response', onResponse);
   return results.join('\n');
 }

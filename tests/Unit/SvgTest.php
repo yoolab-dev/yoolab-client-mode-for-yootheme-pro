@@ -35,3 +35,9 @@ it('refuses what could act', function (string $inside) {
 it('refuses other files with that name', function (string $file) {
     expect(Svg::harmless($file))->toBeFalse();
 })->with(['', 'text', "\x1f\x8b\x08", '<?xml version="1.0" encoding="UTF-7"?><svg/>', '<html></html>']);
+
+it('takes a drawing of one tag, and none without a tag', function () {
+    expect(Svg::harmless('<svg xmlns="http://www.w3.org/2000/svg"/>'))->toBeTrue()
+        ->and(Svg::harmless('no drawing at all'))->toBeFalse()
+        ->and(Svg::harmless(''))->toBeFalse();
+});

@@ -4,7 +4,14 @@
          bootstrap="vendor/autoload.php"
          colors="true"
          failOnWarning="true"
-         failOnRisky="true">
+         failOnRisky="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerWarnings="true">
+    <!-- A deprecation or a notice fails the run on every PHP, and the run names its line: the code must be ready for the next
+         PHP before that PHP is the one a site runs. -->
     <testsuites>
         <!-- Pure PHP: no WordPress, no Joomla, no YOOtheme. -->
         <testsuite name="Unit">
@@ -12,8 +19,10 @@
         </testsuite>
     </testsuites>
     <source>
+        <!-- What the unit tests cover and tests/mutation changes: the core, and the update notice of the WordPress adapter. -->
         <include>
             <directory>modules/clientmode/src</directory>
+            <file>modules/clientmode-wordpress/src/Updates.php</file>
         </include>
     </source>
 </phpunit>

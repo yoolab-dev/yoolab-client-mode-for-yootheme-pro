@@ -4,16 +4,18 @@ import base64
 import html as html_lib
 import http.cookiejar
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
 STYLE = 0  # id of the YOOtheme template style on Joomla, set by the test
+HOST = f"http://127.0.0.{int(os.environ['LANE']) + 1}" if os.environ.get("LANE") else "http://localhost"  # a copy of the lab, see lab/compose.sh
 
 
 class Session:
-    BASE = "http://localhost:8850"
+    BASE = f"{HOST}:8850"
 
     def __init__(self, user: str, password: str = "yootheme-local-123") -> None:
         self.jar = http.cookiejar.CookieJar()
@@ -73,7 +75,7 @@ class Session:
 
 
 class JoomlaSession(Session):
-    BASE = "http://localhost:8851"
+    BASE = f"{HOST}:8851"
     ADMIN = "/administrator/index.php"
 
     def login(self, user, password):
@@ -115,8 +117,13 @@ class JoomlaSession(Session):
         return self.request("/api/index.php/v1/" + path, None if data is None else json.dumps(data).encode(), headers, method)
 
 
-class Joomla54Session(JoomlaSession):
-    BASE = "http://localhost:8852"
+BASES = {"wordpress": 8850, "joomla": 8851, "joomla54": 8852, "wordpress-php86": 8853, "joomla-php85": 8854}  # the lab's sites
+
+
+def session_for(target):
+    """The session class of one lab site: a name that starts with "wordpress" is a WordPress site, any other a Joomla site."""
+    kind = Session if target.startswith("wordpress") else JoomlaSession
+    return type(kind.__name__, (kind,), {"BASE": f"{HOST}:{BASES[target]}"})
 
 
 def form_token(html):

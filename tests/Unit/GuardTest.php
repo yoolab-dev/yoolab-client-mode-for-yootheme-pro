@@ -27,3 +27,19 @@ it('returns the fallback and logs one line', function (Closure $fault, string $c
     'a type error' => [fn() => (fn(int $n): int => $n)('x'), TypeError::class],
     'a message that is not UTF-8, longer than the limit' => [fn() => throw new LogicException(str_repeat("\xff\n", 400)), LogicException::class],
 ]);
+
+it('writes the whole line: the message cut at 300 characters, the file without its folder, addresses as they are', function () {
+    $fault = new RuntimeException('https://example.test/' . str_repeat('a', 400));
+    Guard::log('page', $fault);
+
+    expect((string) preg_replace('/^\[[^\]]*\] /', '', (string) file_get_contents($this->log)))->toBe(
+        'clientmode {"event":"failed","level":"error","where":"page","error":"RuntimeException","message":"https://example.test/' . str_repeat('a', 279)
+        . '","at":"GuardTest.php:' . $fault->getLine() . '"}' . "\n",
+    );
+});
+
+it('writes a message that is not UTF-8 with a sign in place of what cannot be read', function () {
+    Guard::log('page', new RuntimeException("caf\xe9"));
+
+    expect((string) file_get_contents($this->log))->toContain('"message":"caf\ufffd"');
+});

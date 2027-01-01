@@ -25,7 +25,7 @@ spl_autoload_register(static function (string $class): void {
         'ClientMode\\' => ['Access', 'Audience', 'Content', 'EditorData', 'ElementType', 'Guard', 'LayoutGuard', 'LayoutMerger', 'Link', 'Listener\\EditorAssets',
             'Listener\\ElementTypes', 'Log', 'Markup', 'PageRequest', 'Refusal', 'StructureChanged', 'Svg', 'ThemeVersion', 'Typed', 'Value', 'ValueRefused'],
         ...($joomla
-            ? ['ClientMode\\Joomla\\' => ['Articles', 'ContentGuard', 'EditorSession', 'Entry', 'JoomlaAudience', 'PreviewGuard', 'RouteGuard', 'Sanitizer',
+            ? ['ClientMode\\Joomla\\' => ['Articles', 'ContentGuard', 'Db', 'EditorSession', 'Entry', 'JoomlaAudience', 'PreviewGuard', 'RouteGuard', 'Sanitizer',
                 ...($yootheme ? ['ClientSession'] : [])]] // extends a class of YOOtheme
             : ['ClientMode\\Wordpress\\' => ['ContentGuard', 'EditorSession', 'Entry', 'PreviewGuard', 'RouteGuard', 'Sanitizer', 'UploadGuard', 'UserField', 'WordpressAudience']]),
     ];

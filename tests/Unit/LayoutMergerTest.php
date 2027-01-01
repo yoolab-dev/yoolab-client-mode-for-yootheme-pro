@@ -148,3 +148,48 @@ it('shows a client the quotes of an attribute text as typed, and takes them back
     $merger->merge($tree(), $seen);
     expect($merger->changed)->toBe(0)->and($merger->refused)->toBe([]);
 });
+
+it('goes on with the next field after one that is unchanged, bound or refused', function () {
+    $merger = merger();
+    $out = $merger->merge(node('headline', ['content' => 'a', 'link' => '/x', 'yoolab_client' => true]), node('headline', ['content' => 'a', 'link' => '/y']));
+    expect((array) $out->props)->toBe(['content' => 'a', 'link' => '[link]/y', 'yoolab_client' => true])->and($merger->changed)->toBe(1);
+
+    $merger = merger();
+    $bound = node('headline', ['content' => 'a', 'link' => '/x', 'yoolab_client' => true], [], ['source' => ['props' => ['content' => ['name' => 'title']]]]);
+    $out = $merger->merge($bound, node('headline', ['content' => 'b', 'link' => '/y']));
+    expect((array) $out->props)->toBe(['content' => 'a', 'link' => '[link]/y', 'yoolab_client' => true])
+        ->and($merger->refused)->toBe(['0.content'])->and($merger->changed)->toBe(1);
+});
+
+it('remembers the first refused value, goes on with the next field, and takes a value of spaces as an empty one', function () {
+    $fields = static fn(string $type): array => ['content' => 'html', 'link' => 'link', 'title' => 'text'];
+    $sanitize = static fn(string $kind, string $value): string => str_contains($value, 'bad') ? '' : trim($value);
+    $stored = static fn(): stdClass => node('headline', ['content' => 'a', 'link' => '/x', 'title' => 't', 'yoolab_client' => true]);
+
+    $merger = new LayoutMerger($fields, $sanitize);
+    $out = $merger->merge($stored(), node('headline', ['content' => 'bad one', 'link' => 'bad two', 'title' => 'new']));
+    expect((array) $out->props)->toBe(['content' => 'a', 'link' => '/x', 'title' => 'new', 'yoolab_client' => true])
+        ->and($merger->refused)->toBe(['0.content', '0.link'])
+        ->and($merger->rejected?->getMessage())->toBe('Not saved. This text contains only code that is not allowed: bad one')
+        ->and($merger->changed)->toBe(1);
+
+    $merger = new LayoutMerger($fields, $sanitize);
+    $out = $merger->merge($stored(), node('headline', ['content' => "  \n", 'link' => '/x', 'title' => 't']));
+    expect((array) $out->props)->toBe(['content' => '', 'link' => '/x', 'title' => 't', 'yoolab_client' => true])
+        ->and($merger->refused)->toBe([])->and($merger->rejected)->toBeNull()->and($merger->changed)->toBe(1);
+});
+
+it('gives an element without children none', function () {
+    $stored = json_decode('{"type":"headline","props":{"content":"a","yoolab_client":true}}');
+    $out = merger()->merge($stored, json_decode('{"type":"headline","props":{"content":"b"}}'));
+
+    expect(json_encode($out))->toBe('{"type":"headline","props":{"content":"[html]b","yoolab_client":true}}');
+});
+
+it('goes through the children in their order, whatever numbers they have', function () {
+    $stored = node('row', ['yoolab_client' => true]);
+    $stored->children = [3 => node('headline', ['content' => 'a']), 7 => node('headline', ['content' => 'b'])]; // YOOtheme took others out
+    $out = merger()->merge($stored, node('row', [], [node('headline', ['content' => 'A']), node('headline', ['content' => 'B'])]));
+
+    expect(array_map(static fn(stdClass $child): string => $child->props->content, $out->children))->toBe(['[html]A', '[html]B']);
+});

@@ -104,8 +104,13 @@ $data = [
     'post_author' => 1,
     'post_content' => wp_slash("<h1>Marked headline</h1>\n<!--more-->\n<!-- {$json} -->"),
 ];
-$existing = get_page_by_path('client-page');
-$id = $existing ? wp_update_post(['ID' => $existing->ID] + $data, true) : wp_insert_post($data, true);
+// On a new lab the page gets an older version first, which a client then tries to bring back (ui-client.js).
+$id = get_page_by_path('client-page')?->ID;
+if (!$id) {
+    $id = wp_insert_post(['post_content' => str_replace('Marked headline', 'Older headline', $data['post_content'])] + $data);
+    wp_save_post_revision($id); // WordPress itself keeps a version from the first change on
+}
+$id = wp_update_post(['ID' => $id] + $data, true);
 if (is_wp_error($id)) {
     fwrite(STDERR, $id->get_error_message() . "\n");
     exit(1);

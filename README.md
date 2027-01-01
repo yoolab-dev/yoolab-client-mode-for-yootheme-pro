@@ -18,7 +18,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | | Minimum |
 |---|---|
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) |
-| WordPress | 6.7 |
+| WordPress | 7.2 |
 | Joomla | 5.4.12 or 6.2.2 |
 | PHP | 8.4 |
 
@@ -111,15 +111,31 @@ field names only.
 ## Development
 
 ```bash
-composer install
-composer check              # pint, PHPStan level 10 (PHP 8.4), unit tests
+composer install && npm ci  # npm: axe-core for the suite in the browser, nothing of it is shipped
+composer check              # pint, PHPStan level 10 (PHP 8.4, against WordPress's and Joomla's own code), unit tests
+composer mutate             # do the unit tests notice when the core is wrong? (needs Docker, or PHP with pcov)
 bin/build.sh all 0.0.0-dev  # dist/: both zips, their update files, SBOMs and SHA256SUMS
-tests/e2e/run.sh            # real WordPress and Joomla: attacks, injected faults, the editor in a browser
-tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater
+tests/e2e/run.sh            # real WordPress and Joomla, side by side: attacks, injected faults, the editor in a browser,
+                            # the keyboard and axe-core with the plugin off and on
+tests/e2e/upgrade.sh        # published release -> this one -> a later one, through each CMS's updater, and the refusal
+                            # one step below each minimum
 ```
 
 `modules/clientmode` decides (who, which routes, which fields, how layouts are merged) and calls no WordPress or Joomla
 function; `modules/clientmode-wordpress` and `modules/clientmode-joomla` apply it.
+
+**Unit tests.** A deprecation, a notice or a warning fails them, on every PHP. CI runs them on PHP 8.4 and, in the job
+`newest-php`, on the newest PHP.
+
+**Mutation testing.** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a
+call is removed) and runs the unit tests against each of some 960 changes. The score is the share the tests noticed: 85.0 %
+today, and a run below the minimum in `tests/mutation/settings` fails. When it falls, a change came without a test that
+would notice it going wrong; the run names each change that got through. How to read it, and which ones are known to
+stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and CI runs it
+in its own job.
+
+**The lab** ([`tests/e2e/`](tests/e2e/README.md), local only: YOOtheme Pro is commercial) has five sites. Two of them run the
+newest PHP, set to report everything; every suite fails when PHP logs anything that names the plugin.
 
 ## Licence
 

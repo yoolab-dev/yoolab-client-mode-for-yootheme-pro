@@ -9,7 +9,7 @@
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-client-mode-for-yootheme-pro
- * Requires at least: 6.7
+ * Requires at least: 7.2
  * Requires PHP: 8.4
  * Update URI: https://github.com/yoolab-dev/yoolab-client-mode-for-yootheme-pro
  */
@@ -77,7 +77,6 @@ add_action('after_setup_theme', function () {
             $id = ($data['post_type'] ?? '') === 'revision' ? $data['post_parent'] ?? 0 : $post['ID'] ?? 0;
             $new = is_string($data['post_content'] ?? null) ? wp_unslash($data['post_content']) : '';
             $old = is_numeric($id) && $id > 0 ? get_post_field('post_content', (int) $id, 'raw') : '';
-            $old = is_string($old) ? $old : '';
             if ($new !== $old && preg_match('/<!--\s*\{/', $new . $old) === 1 && $client()) {
                 wp_die(esc_html($message), '', ['response' => 403, 'back_link' => true]);
             }
