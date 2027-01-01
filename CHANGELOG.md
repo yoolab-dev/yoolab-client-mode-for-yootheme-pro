@@ -22,6 +22,8 @@ All notable changes to this project are documented here. Versions follow [Semant
   like every other dependency. Nothing changes on your site.
 - Development: the builder is now tested in Chrome, Firefox and WebKit with the keyboard and with axe-core, for the agency
   and for a client, against YOOtheme's builder without the plugin. Nothing changes on your site.
+- Development: the browsers and the upgrade test can run at the same time, each on its own copy of the lab (`LANE=<n>`).
+  Nothing changes on your site.
 
 ## [0.3.0] - 2026-12-30
 

@@ -23,11 +23,16 @@ tests/e2e/lab/compose.sh down -v                # remove the lab
 The last two run the newest PHP of the official images. There PHP reports deprecations and notices too, and a run fails
 when PHP says anything about this plugin (`silent` in `lib.sh`); what it says about other code is printed as a note.
 
+**Several suites at the same time.** `LANE=<1 to 9>` before any of these commands uses a copy of the whole lab, with its own
+containers, databases and address: `LANE=2` is on `127.0.0.3`, same ports. So each browser and the upgrade test can have one.
+Build once before they start (`bin/build.sh all 0.0.0-dev`), because they share `dist/`, and give `upgrade.sh` that version
+(`VERSION=0.0.0-dev`), or it builds again. `LANE=2 tests/e2e/lab/compose.sh down -v` removes a copy.
+
 - `attack.py` sends requests straight to the server, as a client and as others: released changes must go live, everything else
   must be dropped or refused.
 - `faults.py` takes each file of the installed plugin away, cuts it short or lets a function throw: visitors and the agency go
   on, a client gets nothing that was not released.
-- `ui-client.js` and `ui-agency.js` drive a real browser through `playwright-cli` (variable `PW`). `ui-visitor.js` opens a page
+- `ui-client.js` and `ui-agency.js` drive a real browser through `playwright-cli` (variable `PW` or `PLAYWRIGHT_CLI`). `ui-visitor.js` opens a page
   that a hostile client filled in: no script may run, in the page, its lightbox or a list of articles. `SHOTS=<dir>` keeps the screenshots.
 - `a11y.e2e.js` looks at what the plugin shows with the Tab key and with axe-core, on a desktop and on a phone. It runs with
   the plugin off first: what is wrong there is YOOtheme's, the theme's or the content's, and is printed as a note. With the

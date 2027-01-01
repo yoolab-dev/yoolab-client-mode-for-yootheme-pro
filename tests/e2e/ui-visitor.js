@@ -1,7 +1,7 @@
 // Visitor flow: a page a hostile client filled in (attack.py plant). Every attack calls alert() with its own number.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT and PID are filled in by run.sh
-  const base = 'http://localhost:PORT';
+  const joomla = 'CMS' !== 'wordpress'; // CMS, LAB_BASE and PID are filled in by run.sh
+  const base = 'LAB_BASE';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   // Places that show the saved HTML instead of the builder's page.
   const lists = joomla ? ['/index.php?option=com_content&view=category&layout=blog&id=2'] : ['/?s=headline', '/feed/?post_type=page'];

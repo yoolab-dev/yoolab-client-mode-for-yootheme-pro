@@ -11,7 +11,7 @@
 //     edits it and saves, a locked element says why, and each way in takes the focus and shows it.
 // run.sh fills the words in capitals below; axe-core comes with `npm ci`.
 async main => {
-  const site = 'SITE_NAME', joomla = 'CMS_KIND' !== 'wordpress', base = 'http://localhost:LAB_PORT', mode = 'RUN_MODE', before = BEFORE_JSON;
+  const site = 'SITE_NAME', joomla = 'CMS_KIND' !== 'wordpress', base = 'LAB_BASE', mode = 'RUN_MODE', before = BEFORE_JSON;
   const target = joomla ? `${base}/index.php?option=com_content&view=article&id=PAGE_ID` : `${base}/client-page/`;
   const builder = base + (joomla ? '/administrator/index.php?option=com_ajax&p=customizer&templateStyle=STYLE_ID&format=html' : '/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer')
     + `&site=${encodeURIComponent(target)}&section=builder`;

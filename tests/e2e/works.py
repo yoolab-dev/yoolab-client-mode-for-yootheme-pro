@@ -48,7 +48,7 @@ if JOOMLA:
     address = f"/index.php?option=com_content&view=article&id={found['id']}"
     yt.STYLE = seed("style").strip()
 if mode == "address":
-    site = f"http://localhost:{yt.BASES[TARGET]}"
+    site = yt.session_for(TARGET).BASE
     print(site + address)
     print(site + ("/administrator/index.php" if JOOMLA else "/wp-login.php"))
     sys.exit(0)

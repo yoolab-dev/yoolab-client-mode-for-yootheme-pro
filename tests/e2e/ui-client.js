@@ -1,7 +1,7 @@
 // Client flow in YOOtheme's editor: edit a released headline and a grid item, save, try to drag.
 async page => {
-  const joomla = 'CMS' !== 'wordpress'; // CMS, PORT, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
-  const base = 'http://localhost:PORT';
+  const joomla = 'CMS' !== 'wordpress'; // CMS, LAB_BASE, PID, PLAIN, STYLE and SHOTS are filled in by run.sh
+  const base = 'LAB_BASE';
   const site = joomla ? `${base}/index.php?option=com_content&view=article&id=PID` : `${base}/client-page/`;
   const login = joomla ? { url: '/administrator/index.php', user: '#mod-login-username', pass: '#mod-login-password', send: '#btn-login-submit' }
     : { url: '/wp-login.php', user: '#user_login', pass: '#user_pass', send: '#wp-submit' };

@@ -7,7 +7,9 @@
 #
 # Usage: tests/e2e/run.sh [--no-ui] [wordpress|joomla|joomla54|wordpress-php86|joomla-php85 ...]
 #   (default: all five; at the same time, the output comes site by site)
-#   Needs `bin/build.sh all 0.0.0-dev`. PW=<playwright-cli>, SHOTS=<directory for screenshots>.
+#   LANE=<n>: on a copy of the lab (lab/compose.sh), so that several browsers can run at the same time.
+#   BUILT=1, dist/ holds the build already: always so here, this script never builds.
+#   Needs `bin/build.sh all 0.0.0-dev`. PW or PLAYWRIGHT_CLI=<playwright-cli>, SHOTS=<directory for screenshots>.
 #   The server checks and the injected faults need no browser: they run with Chrome only (BROWSER is empty or chrome). FAULTS=0 skips the faults.
 #   VERSION=<x.y.z> tests the zips of a release instead.
 #   The keyboard and axe-core (a11y.e2e.js) need `npm ci` once. A11Y=0 leaves them out, A11Y=only runs nothing else.
@@ -20,7 +22,7 @@ ui="${UI:-1}"
 if [[ "${1:-}" == --no-ui ]]; then ui=0; shift; fi
 targets=("$@")
 ((${#targets[@]})) || targets=("${all_sites[@]}")
-pw="${PW:-playwright-cli}"
+pw="${PW:-${PLAYWRIGHT_CLI:-playwright-cli}}"
 shots="${SHOTS:-$(mktemp -d)}"
 version="${VERSION:-0.0.0-dev}"
 a11y="${A11Y:-1}"
@@ -35,7 +37,7 @@ if ((${#targets[@]} > 1)); then
     SHOTS="$shots" UI="$ui" side_by_side "$here/run.sh" "${targets[@]}"
     exit
 fi
-session="clientmode-e2e-$target" # one browser per site
+session="clientmode-e2e${LANE:+-$LANE}-$target" # one browser per site
 
 install_plugin() { # <target>
     if [[ "$1" == wordpress* ]]; then
@@ -56,7 +58,7 @@ watched() { # the flow on stdin; prints it wrapped, so that a void run ends in "
 async page => {
   const dropped = [];
   // a11y.e2e.js opens browser profiles of its own and hands each of them to `lost` too.
-  const lost = request => { if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && request.url().startsWith('http://localhost:')) dropped.push(request.url()); };
+  const lost = request => { if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && /^http:\/\/(localhost|127\.0\.0\.\d+):/.test(request.url())) dropped.push(request.url()); };
   page.context().on('requestfailed', lost);
   const test =
 JS
@@ -85,14 +87,14 @@ void() { # <target> <what>: three void runs in a row
 }
 
 browser() { # <target>
-    local target="$1" port="${base[$1]##*:}" style=0 flow ids id plain out try status
+    local target="$1" style=0 flow ids id plain out try status
     [[ "$target" == wordpress* ]] || style="$(seed "$target" style)"
     for flow in client agency visitor; do
         for try in 1 2 3; do
             ids="$(seed "$target" | tail -2)"
             plain="${ids%%$'\n'*}" id="${ids##*$'\n'}"
             [[ "$flow" != visitor ]] || python3 "$here/attack.py" "$target" plant || failed=1
-            sed "s/'CMS'/'$(kind "$target")'/; s/PORT/$port/; s/PLAIN/$plain/g; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" | watched >"$shots/$target-$flow.js"
+            sed "s/'CMS'/'$(kind "$target")'/; s|LAB_BASE|${base[$target]}|; s/PLAIN/$plain/g; s/PID/$id/; s/STYLE/$style/; s|SHOTS/|$shots/$target-|g; s/=PID/=$id/g" "$here/ui-$flow.js" | watched >"$shots/$target-$flow.js"
             echo "== $target, browser, $flow"
             status=0
             in_browser "$shots/$target-$flow.js" || status=$?
@@ -114,7 +116,7 @@ for pair in sys.argv[2:]:
 sys.stdout.write(text)' "$@"
 }
 accessible() { # <target>: a11y.e2e.js with the plugin off, which is the measure, then with it on
-    local target="$1" port="${base[$1]##*:}" style=0 ids id mode out try status json saw="$shots/$1-a11y-seen.json"
+    local target="$1" style=0 ids id mode out try status json saw="$shots/$1-a11y-seen.json"
     [[ "$target" == wordpress* ]] || style="$(seed "$target" style)"
     echo null >"$saw"
     for mode in without with; do
@@ -124,7 +126,7 @@ accessible() { # <target>: a11y.e2e.js with the plugin off, which is the measure
             [[ $mode == with ]] || off=1
             switch "$target" "$([[ $mode == with ]] && echo on || echo off)" # after the seed, which turns the plugin on in Joomla
             sleep 3 # OPcache looks at files again every 2 s
-            fill "$here/a11y.e2e.js" SITE_NAME="$target" CMS_KIND="$(kind "$target")" LAB_PORT="$port" PAGE_ID="$id" STYLE_ID="$style" RUN_MODE="$mode" \
+            fill "$here/a11y.e2e.js" SITE_NAME="$target" CMS_KIND="$(kind "$target")" LAB_BASE="${base[$target]}" PAGE_ID="$id" STYLE_ID="$style" RUN_MODE="$mode" \
                 WANTED_BROWSER="${BROWSER:-chrome}" BEFORE_JSON="@$saw" | watched >"$shots/$target-a11y.js"
             echo "== $target, browser, keyboard and axe-core $mode the plugin"
             status=0
