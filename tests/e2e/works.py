@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Does the installed plugin do its work? One client's visit: a released text is saved, another one is not.
 
-Usage: python3 tests/e2e/works.py <a site of the lab> [check|prepare|address]
+Usage: python3 tests/e2e/works.py <a site of the lab> [check|prepare|address|targets]
   check (default): the visit, on the test page as it is. Exit 0 = Client Mode does its work. upgrade.sh compares the
     layouts before and after an update, so nothing is made new here.
   prepare: the users and the test page again, for a load test
   address: the pages a load test asks for, one in a line: the test page as a visitor gets it, and the sign-in page
+  targets: for a load test that signs in, as vegeta reads them: the agency opens the customizer, where the plugin goes through
+    every element; the client opens the dashboard; a visitor opens the test page. Visitors get the same page with and without
+    the plugin, so their pages alone would prove nothing. The cookies are those of this lab's users.
 """
 
 import json
@@ -17,7 +20,7 @@ import yt  # noqa: E402
 from site_under_test import JOOMLA, TARGET, inside, seed  # noqa: E402
 
 mode = (sys.argv[2:] or ["check"])[0]
-if mode not in ("check", "prepare", "address"):
+if mode not in ("check", "prepare", "address", "targets"):
     sys.exit(__doc__)
 
 
@@ -33,7 +36,7 @@ def installed():
 
 # A load test compares the pages with the plugin off and on. On a site without the plugin it would compare a page with
 # itself and find nothing: say so.
-if mode in ("prepare", "address") and not installed():
+if mode in ("prepare", "address", "targets") and not installed():
     print(f"works: the plugin is not installed on {TARGET}, run tests/e2e/run.sh {TARGET} first", file=sys.stderr)
     sys.exit(2)
 if mode == "prepare":
@@ -51,6 +54,15 @@ if mode == "address":
     site = yt.session_for(TARGET).BASE
     print(site + address)
     print(site + ("/administrator/index.php" if JOOMLA else "/wp-login.php"))
+    sys.exit(0)
+
+if mode == "targets":
+    agency, client = yt.session_for(TARGET)("admin"), yt.session_for(TARGET)("client")
+    for session, path in ((agency, agency.route_url("customizer", {})), (client, "/administrator/index.php" if JOOMLA else "/wp-admin/index.php"), (None, address)):
+        print(f"GET {agency.BASE}{path}")
+        if session:
+            print("Cookie: " + "; ".join(f"{cookie.name}={cookie.value}" for cookie in session.jar))
+        print()
     sys.exit(0)
 
 client = yt.session_for(TARGET)("client")

@@ -45,6 +45,8 @@ Build once before they start (`bin/build.sh all 0.0.0-dev`), because they share 
 - `works.py <site> prepare` and `works.py <site> address` serve a load test: the test page and users again, and the two pages it
   asks for. They stop with a message on a site where the plugin is not installed, because such a test would compare a page
   with itself.
+- `works.py <site> targets` prints signed-in requests for a load test: the plugin changes nothing on a visitor's page, so a load
+  test of those pages alone would compare each with itself.
 
 **A void run.** Chrome gives up every request that still waits for a connection when a network address appears or disappears on
 the machine, and one does whenever a container starts or stops. A flow that lost a request to the lab this way proves nothing:
