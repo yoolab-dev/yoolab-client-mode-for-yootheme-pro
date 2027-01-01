@@ -90,7 +90,8 @@ async page => {
   await page.getByText('Advanced', { exact: true }).locator('visible=true').last().click(); await wait(800);
   check('the footer has no "Client can edit"', await page.getByText('Name', { exact: true }).locator('visible=true').count() > 0 && await page.getByText('Client can edit').locator('visible=true').count() === 0 && await keep.count() === 0);
   await page.screenshot({ path: 'SHOTS/agency-footer.png' });
-  check('no script errors', errs.length === 0, errs.join(' | '));
+  const broken = unexplained(errs); // run.sh
+  check('no script errors', broken.length === 0, broken.join(' | '));
   page.off('pageerror', onError);
   return results.join('\n');
 }

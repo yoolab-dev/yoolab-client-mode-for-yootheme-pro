@@ -319,7 +319,8 @@ async page => {
 
   const live = await page.request.get(site).then(r => r.text());
   check('both changes are public', live.includes('Client headline') && live.includes('Client item') && live.includes('Item one') && live.includes('tel:+5511888'));
-  check('no script errors', errs.length === 0, errs.join(' | '));
+  const broken = unexplained(errs); // run.sh
+  check('no script errors', broken.length === 0, broken.join(' | '));
   page.off('pageerror', onError); page.off('response', onResponse);
   return results.join('\n');
 }

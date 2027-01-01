@@ -57,8 +57,17 @@ watched() { # the flow on stdin; prints it wrapped, so that a void run ends in "
     cat <<'JS'
 async page => {
   const dropped = [];
+  let cut = 0, failed = 0;
   // a11y.e2e.js opens browser profiles of its own and hands each of them to `lost` too.
-  const lost = request => { if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && /^http:\/\/(localhost|127\.0\.0\.\d+):/.test(request.url())) dropped.push(request.url()); };
+  const lost = request => {
+    const reason = request.failure()?.errorText;
+    if (reason === 'net::ERR_NETWORK_CHANGED' && /^http:\/\/(localhost|127\.0\.0\.\d+):/.test(request.url())) dropped.push(request.url());
+    if (request.resourceType() === 'fetch') { if (/^(NS_BINDING_ABORTED|Load request cancelled)$/.test(reason)) cut++; else failed++; }
+  };
+  // Firefox and WebKit report a script error when a flow leaves a page whose own request still waits for its answer: YOOtheme's
+  // list of pages, Joomla's scheduler, with this plugin off too. Such an error goes from the list, one for each request that was
+  // cut off. When any request failed for another reason, they all stay.
+  const unexplained = errors => { let left = failed ? 0 : cut; return errors.filter(error => !(/NetworkError when attempting to fetch resource|Load failed/.test(error) && left-- > 0)); };
   page.context().on('requestfailed', lost);
   const test =
 JS

@@ -75,8 +75,9 @@ async main => {
     const errors = [];
     page.on('pageerror', e => { if (!theirs.test(String(e))) errors.push(String(e.message).slice(0, 200)); });
     page.on('dialog', d => d.accept().catch(() => {}));
-    // run.sh wraps this file and counts the requests Chrome dropped (`lost`): a run that lost one is void and is repeated.
-    if (typeof lost === 'function') context.on('requestfailed', lost);
+    // run.sh wraps this file and counts the requests Chrome dropped (`lost`): a run that lost one is void and is repeated. It
+    // also knows the requests that were cut off when a page was left (`unexplained`).
+    context.on('requestfailed', lost);
     if (user) await signIn(page, user);
     let there = true;
     if (url) {
@@ -215,7 +216,7 @@ async main => {
       const { stops, end } = await walk(page);
       check(`${name}: axe looked at the page`, found.rules > 0, found.rules);
       check(`${name}: the walk with Tab has an end, nothing holds the focus`, end === '' && stops.length > 0, end || 'no element takes the focus');
-      check(`${name}: no script error`, errors.length === 0, errors);
+      check(`${name}: no script error`, unexplained(errors).length === 0, errors);
       if (mode === 'without' || view === 'visitor') check(`${name}: it carries nothing of the plugin`, carried.any === 0, carried.any);
       if (mode === 'with' && view !== 'visitor') {
         check(`${name}: it carries the plugin's signs`, carried.signs.length > 0 && carried.client === (view === 'client'), carried);

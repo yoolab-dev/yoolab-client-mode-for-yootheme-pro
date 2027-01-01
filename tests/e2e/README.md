@@ -50,6 +50,10 @@ Build once before they start (`bin/build.sh all 0.0.0-dev`), because they share 
 the machine, and one does whenever a container starts or stops. A flow that lost a request to the lab this way proves nothing:
 `run.sh` says `void, run again` and repeats that flow, three times at most. No other failure is repeated.
 
+**A request that is cut off.** Firefox and WebKit report a script error when a flow leaves a page whose own request still waits
+for its answer (YOOtheme's list of pages, Joomla's scheduler), on a busy machine more often. Such an error does not count; one
+for a request that failed for any other reason does (`unexplained` in `run.sh`).
+
 Firefox and WebKit run the browser flows through the stand-in for `playwright-cli` of the skill `yootheme-plugin-repo`
 (`BROWSER=firefox PW=<skill>/scripts/browser-cli.sh tests/e2e/run.sh`); the server checks and the faults need no browser and
 run with Chrome only.
