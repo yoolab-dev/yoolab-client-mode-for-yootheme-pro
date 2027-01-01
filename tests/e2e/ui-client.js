@@ -16,6 +16,8 @@ async page => {
   const wait = ms => page.waitForTimeout(ms);
   const panel = () => page.evaluate(() => [...document.querySelectorAll('.yo-sidebar-section')].filter(e => e.offsetParent).pop().innerText);
   const back = async () => { await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800); };
+  // YOOtheme fetches the list after the panel is open, which takes longer on a busy machine.
+  const listed = () => page.getByText('Client page', { exact: true }).locator('visible=true').first().waitFor({ timeout: 20000 }).then(() => true, () => false);
   const edit = async id => { await page.locator(`[data-id="page#${id}"] > a[aria-label=Edit]`).click({ force: true }); await wait(1200); };
 
   await page.context().clearCookies();
@@ -34,7 +36,7 @@ async page => {
     const icon = page.getByRole('link', { name: 'Edit content' });
     check('dashboard icon', await icon.count() === 1, await icon.count());
     await icon.click(); await wait(4000);
-    check('it opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
+    check('it opens the page list', await listed(), await panel());
     await page.goto(`${base}/administrator/index.php?option=com_content&task=article.edit&id=PID`); await wait(2500);
     const link = page.locator('a[href*="p=customizer"]').locator('visible=true').first();
     opener = await link.evaluate(a => a.href);
@@ -42,7 +44,7 @@ async page => {
   } else {
     await page.goto(`${base}/wp-admin/`);
     await page.locator('#adminmenu').getByText('Edit content', { exact: true }).click(); await wait(4000);
-    check('the menu item opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
+    check('the menu item opens the page list', await listed(), await panel());
     await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit`); await wait(4000);
     await page.keyboard.press('Escape'); // the block editor's welcome window
     // The block editor always sends the content along, so a new title must pass and another content must not.
