@@ -15,6 +15,8 @@ async page => {
   page.on('dialog', d => d.accept().catch(() => {}));
   const wait = ms => page.waitForTimeout(ms);
   const panel = () => page.evaluate(() => [...document.querySelectorAll('.yo-sidebar-section')].filter(e => e.offsetParent).pop().innerText);
+  // The save is counted when YOOtheme answers, which takes longer on a busy machine. The check after it says what came.
+  const answered = async number => { for (let tries = 0; tries < 80 && saves.length < number; tries++) await wait(250); await wait(1000); };
   const back = async () => { await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800); };
   // YOOtheme fetches the list after the panel is open, which takes longer on a busy machine.
   const listed = () => page.getByText('Client page', { exact: true }).locator('visible=true').first().waitFor({ timeout: 20000 }).then(() => true, () => false);
@@ -220,7 +222,7 @@ async page => {
   await wait(2000);
   check('preview shows the change', (await previewText()).includes('Client headline'), await previewText());
   await page.screenshot({ path: 'SHOTS/edited.png' });
-  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(1);
   check('saved', saves.length === 1 && saves[0] === 200, saves);
   await back();
 
@@ -230,7 +232,7 @@ async page => {
   await page.getByText('Item two', { exact: true }).last().click(); await wait(1200);
   const title = page.locator('.yo-sidebar-section input[type=text]:visible').first();
   await title.fill('Client item'); await wait(1500);
-  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(2);
   check('grid item saved', saves.length === 2 && saves[1] === 200, saves);
   await back(); await back();
 
@@ -242,7 +244,7 @@ async page => {
     await page.screenshot({ path: `SHOTS/more-${name}.png` });
     if (name === 'countdown') {
       await page.locator('.yo-sidebar-section input[type=datetime-local]:visible').fill('2031-02-28T09:30'); await wait(1200);
-      await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+      await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(3);
       check('a date picked in the browser is saved', saves.length === 3 && saves[2] === 200, saves);
     }
     await back();
