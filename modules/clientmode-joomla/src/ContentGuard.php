@@ -9,6 +9,7 @@ defined('_JEXEC') or exit;
 use ClientMode\Typed;
 use ClientMode\Log;
 use ClientMode\Refusal;
+use ClientMode\Texts;
 use Joomla\Application\WebApplicationInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
@@ -66,6 +67,7 @@ final class ContentGuard
     {
         $app = Factory::getApplication();
         Log::write('WARN', $event, ['page' => $id, 'user' => (int) $app->getIdentity()?->id]);
+        $message = (new Texts($app->getLanguage()->getTag()))->get($message);
 
         // Joomla's form and API turn an exception into their own error message; these two tasks do not catch it. Only a
         // web request can be sent elsewhere: the interface the plugin is given declares no redirect().

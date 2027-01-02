@@ -6,6 +6,7 @@ namespace ClientMode\Listener;
 
 use ClientMode\Audience;
 use ClientMode\Guard;
+use ClientMode\Texts;
 use YOOtheme\Config;
 use YOOtheme\Metadata;
 use YOOtheme\Path;
@@ -31,8 +32,10 @@ final class EditorAssets
         $client = $this->audience->isClient();
         $this->config->set('customizer.clientmode', ['client' => $client]);
         if ($client) {
-            // On a page without a layout YOOtheme explains how to create one, which a client cannot do.
-            $this->translator->addResource(Path::get('../../languages/client.json', __DIR__));
+            // On a page without a layout YOOtheme explains how to create one, which a client cannot do. These files replace
+            // YOOtheme's own texts, so they stay apart from ours (languages/<locale>.json), which everybody gets.
+            $english = Path::get('../../languages/client.json', __DIR__);
+            $this->translator->addResource(Texts::file($this->translator->getLocale(), dirname($english) . '/client') ?? $english);
         }
         $css = Path::get('../../assets/editor.css', __DIR__);
         $js = Path::get('../../assets/editor.js', __DIR__);

@@ -92,6 +92,12 @@ namespace {
         return $capability === 'yoolab_client_mode';
     }
 
+    /** The language of the person who asks; a test may change it. */
+    function determine_locale(): string
+    {
+        return $GLOBALS['cm_locale'] ?? 'en_US';
+    }
+
     function get_current_user_id(): int
     {
         return 2;

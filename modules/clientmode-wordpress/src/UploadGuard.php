@@ -15,8 +15,6 @@ use ClientMode\Svg;
  */
 final class UploadGuard
 {
-    private const string MESSAGE = 'Not uploaded. This SVG file contains more than a drawing, for example a script or a link. Save it as a plain SVG or as PNG, or ask your agency.';
-
     /**
      * `wp_handle_upload_prefilter` and `wp_handle_sideload_prefilter`: media library and REST.
      *
@@ -61,6 +59,6 @@ final class UploadGuard
     {
         Log::write('WARN', 'upload_refused', ['user' => get_current_user_id()]);
 
-        return self::MESSAGE;
+        return __('Not uploaded. This SVG file contains more than a drawing, for example a script or a link. Save it as a plain SVG or as PNG, or ask your agency.', 'yoolab-client-mode-for-yootheme-pro');
     }
 }

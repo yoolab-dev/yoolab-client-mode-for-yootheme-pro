@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use ClientMode\Typed;
 use ClientMode\Log;
 use ClientMode\Refusal;
+use ClientMode\Texts;
 use YOOtheme\Builder\Wordpress\PostHelper;
 
 /**
@@ -41,7 +42,7 @@ final class ContentGuard
             }
             Log::write('WARN', 'layout_refused', ['page' => $id, 'user' => get_current_user_id()]);
             // Stop here too: keeping the stored page would look like a save.
-            wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
+            wp_die(esc_html(self::text(Refusal::CONTENT)), '', ['response' => 403]);
         }
 
         $stored = $id > 0 ? Typed::string(get_post_field('post_content', $id, 'raw')) : '';
@@ -56,7 +57,7 @@ final class ContentGuard
         } elseif (PostHelper::matchContent($content) !== null) {
             Log::write('WARN', 'layout_refused', ['page' => $id, 'user' => get_current_user_id()]);
             // Stop here: storing the page without its layout would look like a successful copy.
-            wp_die(esc_html(Refusal::COPY), '', ['response' => 403, 'back_link' => true]);
+            wp_die(esc_html(self::text(Refusal::COPY)), '', ['response' => 403, 'back_link' => true]);
         }
 
         return $data;
@@ -69,7 +70,7 @@ final class ContentGuard
     private static function explain(): void
     {
         if (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) {
-            wp_die(esc_html(Refusal::CONTENT), '', ['response' => 403]);
+            wp_die(esc_html(self::text(Refusal::CONTENT)), '', ['response' => 403]);
         }
         // Reading only; WordPress has checked the nonce of the form.
         // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -84,7 +85,7 @@ final class ContentGuard
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if (isset($_GET[self::NOTICE]) && WordpressAudience::current()) {
-            wp_admin_notice(esc_html(Refusal::CONTENT), ['type' => 'error', 'dismissible' => true]);
+            wp_admin_notice(esc_html(self::text(Refusal::CONTENT)), ['type' => 'error', 'dismissible' => true]);
         }
     }
 
@@ -190,7 +191,12 @@ final class ContentGuard
         }
         Log::write('WARN', $stored === null ? 'layout_refused' : 'content_refused', ['page' => $id, 'user' => get_current_user_id()]);
 
-        return $stored === null ? Refusal::COPY : Refusal::CONTENT;
+        return self::text($stored === null ? Refusal::COPY : Refusal::CONTENT);
+    }
+
+    private static function text(string $english): string
+    {
+        return (new Texts(determine_locale()))->get($english);
     }
 
     /**

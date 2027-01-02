@@ -8,6 +8,7 @@ defined('_JEXEC') or exit;
 
 use ClientMode\Typed;
 use ClientMode\Guard;
+use ClientMode\Texts;
 use Joomla\CMS\Event\Model\PrepareDataEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
@@ -39,7 +40,7 @@ final class Entry
         return $style === null ? [] : [[
             'link' => "index.php?option=com_ajax&p=customizer&templateStyle={$style}&format=html&section=builder-pages",
             'image' => 'icon-pencil-alt',
-            'text' => 'Edit content',
+            'text' => (new Texts(Factory::getApplication()->getLanguage()->getTag()))->get('Edit content'),
             'id' => 'plg_quickicon_clientmode',
         ]];
     }

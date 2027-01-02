@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Brazilian Portuguese, Spanish and German.** What a client reads in the builder, the marks and settings of the agency,
+  every refusal, the user profile and the notices now appear in the language of the person who is signed in, on WordPress
+  and on Joomla, the installer's messages included. Other regions of these languages (Portugal, Mexico, Austria) get the
+  same texts in the builder, and every other language stays in English. What a client may change is the same in every
+  language, also when a language file is missing or damaged.
+
 ## [0.3.1] - 2027-01-01
 
 ### Changed

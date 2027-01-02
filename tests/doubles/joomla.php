@@ -21,6 +21,12 @@ namespace Joomla\Filter {
     }
 }
 
+namespace Joomla\DI {
+    class Container {}
+
+    interface ServiceProviderInterface {}
+}
+
 namespace Joomla\Application {
     /** The names Joomla's own code gives to what an application can do. The plugin asks for them before it calls. */
     interface WebApplicationInterface {}
@@ -52,6 +58,16 @@ namespace Joomla\Database {
     final class ParameterType
     {
         public const INTEGER = 'int';
+    }
+}
+
+namespace Joomla\CMS\Language {
+    class Text
+    {
+        public static function _(string $key): string
+        {
+            return \Joomla\CMS\Factory::getApplication()->getLanguage()->_($key);
+        }
     }
 }
 
@@ -209,6 +225,34 @@ namespace ClientMode\Tests {
         }
     }
 
+    /** The language of the person who asks, with the plugin's own .ini files. */
+    final class FakeLanguage
+    {
+        /** @var array<string, string> */
+        private array $strings = [];
+
+        public function __construct(private readonly string $tag = 'en-GB') {}
+
+        public function getTag(): string
+        {
+            return $this->tag;
+        }
+
+        public function load(string $extension, string $folder): bool
+        {
+            $file = "{$folder}/language/{$this->tag}/{$extension}.ini";
+            $this->strings = is_file($file) ? (array) parse_ini_file($file, false, INI_SCANNER_RAW) : [];
+
+            return $this->strings !== [];
+        }
+
+        /** Joomla gives the key back when no file has it. */
+        public function _(string $key): string
+        {
+            return $this->strings[$key] ?? $key;
+        }
+    }
+
     /**
      * What Joomla hands the plugin as "the application": its request and its user, and nothing a browser needs. The
      * command line and the scheduler are like this.
@@ -225,6 +269,8 @@ namespace ClientMode\Tests {
 
         public string $client = 'site';
 
+        public ?FakeLanguage $language;
+
         /** @var list<string> */
         public array $messages = [];
 
@@ -233,6 +279,7 @@ namespace ClientMode\Tests {
             $this->cookie = new FakeInput();
             $this->server = new FakeInput();
             $this->json = new FakeInput();
+            $this->language = new FakeLanguage();
         }
 
         public function isClient(string $name): bool
@@ -249,6 +296,11 @@ namespace ClientMode\Tests {
         public function get(string $name, mixed $default = null): mixed
         {
             return $this->post->get($name, $default);
+        }
+
+        public function getLanguage(): ?FakeLanguage
+        {
+            return $this->language;
         }
 
         public function getIdentity(): ?User
@@ -366,6 +418,11 @@ namespace ClientMode\Tests {
         }
 
         public function loadObject(): mixed
+        {
+            return $this->answer;
+        }
+
+        public function loadResult(): mixed
         {
             return $this->answer;
         }

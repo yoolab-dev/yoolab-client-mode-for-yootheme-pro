@@ -1,0 +1,49 @@
+# Yoolab Client Mode for YOOtheme Pro
+msgid ""
+msgstr ""
+"Project-Id-Version: Yoolab Client Mode for YOOtheme Pro\n"
+"PO-Revision-Date: 2027-01-01 12:00+0000\n"
+"Last-Translator: Yoolab <hello@yoolab.dev>\n"
+"Language-Team: de_DE\n"
+"Language: de_DE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: yoolab-client-mode-for-yootheme-pro\n"
+
+msgid "Lets clients change only the texts, images and links the agency released, in YOOtheme Pro's own builder. Not affiliated with YOOtheme GmbH."
+msgstr "Kunden ändern nur die Texte, Bilder und Links, die die Agentur freigegeben hat, direkt im Builder von YOOtheme Pro. Steht in keiner Verbindung zur YOOtheme GmbH."
+
+msgid "Yoolab Client Mode for YOOtheme Pro does nothing: YOOtheme Pro is not the active theme."
+msgstr "Yoolab Client Mode for YOOtheme Pro ist ohne Funktion: YOOtheme Pro ist nicht das aktive Theme."
+
+msgid "Yoolab Client Mode could not start. Clients cannot open the builder until it works again. The PHP error log has the reason; installing the plugin again usually repairs it."
+msgstr "Yoolab Client Mode konnte nicht starten. Kunden können den Builder erst wieder öffnen, wenn es funktioniert. Der Grund steht im PHP-Fehlerprotokoll; meist hilft es, das Plugin erneut zu installieren."
+
+msgid "Editing is not possible at the moment. Please tell your agency."
+msgstr "Die Bearbeitung ist derzeit nicht möglich. Bitte informieren Sie Ihre Agentur."
+
+msgid "Edit content"
+msgstr "Inhalt bearbeiten"
+
+msgid "Not uploaded. This SVG file contains more than a drawing, for example a script or a link. Save it as a plain SVG or as PNG, or ask your agency."
+msgstr "Nicht hochgeladen. Diese SVG-Datei enthält mehr als eine Zeichnung, zum Beispiel ein Skript oder einen Link. Speichern Sie sie als einfaches SVG oder als PNG, oder wenden Sie sich an Ihre Agentur."
+
+msgid "Client Mode"
+msgstr "Client Mode"
+
+msgid "YOOtheme builder"
+msgstr "YOOtheme-Builder"
+
+msgid "This user can change the theme, so Client Mode does not apply."
+msgstr "Dieser Benutzer kann das Theme ändern, daher gilt Client Mode nicht."
+
+msgid "This user is a client"
+msgstr "Dieser Benutzer ist ein Kunde"
+
+msgid "Clients open the builder on the pages they may edit and change only the texts, images and links released with \"Client can edit\". The role must be able to edit pages, for example Editor."
+msgstr "Kunden öffnen den Builder auf den Seiten, die sie bearbeiten dürfen, und ändern nur die Texte, Bilder und Links, die mit „Kunde darf bearbeiten“ freigegeben sind. Die Rolle muss Seiten bearbeiten können, zum Beispiel Redakteur."
+
+msgid "This role cannot edit pages, so this user sees nothing of the builder. Choose another role, for example Editor."
+msgstr "Diese Rolle kann keine Seiten bearbeiten, daher sieht dieser Benutzer nichts vom Builder. Wählen Sie eine andere Rolle, zum Beispiel Redakteur."

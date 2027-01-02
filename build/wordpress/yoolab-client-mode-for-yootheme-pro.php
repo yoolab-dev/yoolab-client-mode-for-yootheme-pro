@@ -9,12 +9,22 @@
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-client-mode-for-yootheme-pro
+ * Domain Path: /languages
  * Requires at least: 7.2
  * Requires PHP: 8.4
  * Update URI: https://github.com/yoolab-dev/yoolab-client-mode-for-yootheme-pro
  */
 
 defined('ABSPATH') || exit();
+
+// WordPress reads the .mo file of the exact language only: German (formal), Mexican Spanish and the like get ours.
+add_filter('load_textdomain_mofile', static function ($file, $domain) {
+    if ($domain !== 'yoolab-client-mode-for-yootheme-pro' || !is_string($file) || is_file($file) || preg_match('/-(de|es|pt)_\w+\.mo$/D', $file, $language) !== 1) {
+        return $file;
+    }
+
+    return __DIR__ . '/languages/yoolab-client-mode-for-yootheme-pro-' . ['de' => 'de_DE', 'es' => 'es_ES', 'pt' => 'pt_BR'][$language[1]] . '.mo';
+}, 10, 2);
 
 // First and on its own, so a release that breaks can still be replaced from the dashboard. Not in a WordPress.org build.
 if (is_file(__DIR__ . '/modules/clientmode-wordpress/src/Updates.php')) {
@@ -64,11 +74,11 @@ add_action('after_setup_theme', function () {
         // Nobody can check what a client sends now, so clients get no builder, change no layout and upload no SVG file.
         // Self-contained: no class of ours can be relied on here.
         $client = static fn(): bool => current_user_can('yoolab_client_mode') && !current_user_can('edit_theme_options');
-        $message = 'Editing is not possible at the moment. Please tell your agency.';
+        $message = static fn(): string => __('Editing is not possible at the moment. Please tell your agency.', 'yoolab-client-mode-for-yootheme-pro');
         // No class-typed parameter: YOOtheme would resolve it from its container instead of passing the request.
         $refuse = static function ($request, callable $next) use ($client, $message) {
             /** @var \YOOtheme\Http\Request $request */
-            $request->abortIf($request->getAttribute('route') !== null && !$request->getAttribute('allowed') && $client(), 403, $message);
+            $request->abortIf($request->getAttribute('route') !== null && !$request->getAttribute('allowed') && $client(), 403, $message());
 
             return $next($request);
         };
@@ -78,7 +88,7 @@ add_action('after_setup_theme', function () {
             $new = is_string($data['post_content'] ?? null) ? wp_unslash($data['post_content']) : '';
             $old = is_numeric($id) && $id > 0 ? get_post_field('post_content', (int) $id, 'raw') : '';
             if ($new !== $old && preg_match('/<!--\s*\{/', $new . $old) === 1 && $client()) {
-                wp_die(esc_html($message), '', ['response' => 403, 'back_link' => true]);
+                wp_die(esc_html($message()), '', ['response' => 403, 'back_link' => true]);
             }
 
             return $data;
@@ -87,9 +97,9 @@ add_action('after_setup_theme', function () {
         add_filter('wp_insert_attachment_data', $content, PHP_INT_MAX, 2);
         $svg = static fn(mixed $file): bool => is_array($file) && $client()
             && (!is_string($file['name'] ?? null) || stripos(sanitize_file_name($file['name']), '.svg') !== false);
-        $upload = static fn(array $file): array => $svg($file) ? ['error' => $message] + $file : $file;
+        $upload = static fn(array $file): array => $svg($file) ? ['error' => $message()] + $file : $file;
         add_filter('wp_handle_upload_prefilter', $upload, PHP_INT_MAX);
         add_filter('wp_handle_sideload_prefilter', $upload, PHP_INT_MAX);
-        add_filter('wp_upload_bits', static fn(mixed $file): mixed => $svg($file) ? $message : $file, PHP_INT_MAX);
+        add_filter('wp_upload_bits', static fn(mixed $file): mixed => $svg($file) ? $message() : $file, PHP_INT_MAX);
     }
 }, 20);

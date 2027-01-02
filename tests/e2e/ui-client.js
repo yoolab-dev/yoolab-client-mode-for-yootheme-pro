@@ -15,7 +15,11 @@ async page => {
   page.on('dialog', d => d.accept().catch(() => {}));
   const wait = ms => page.waitForTimeout(ms);
   const panel = () => page.evaluate(() => [...document.querySelectorAll('.yo-sidebar-section')].filter(e => e.offsetParent).pop().innerText);
+  // The save is counted when YOOtheme answers, which takes longer on a busy machine. The check after it says what came.
+  const answered = async number => { for (let tries = 0; tries < 80 && saves.length < number; tries++) await wait(250); await wait(1000); };
   const back = async () => { await page.locator('.yo-sidebar-breadcrumb a').first().click(); await wait(800); };
+  // YOOtheme fetches the list after the panel is open, which takes longer on a busy machine.
+  const listed = () => page.getByText('Client page', { exact: true }).locator('visible=true').first().waitFor({ timeout: 20000 }).then(() => true, () => false);
   const edit = async id => { await page.locator(`[data-id="page#${id}"] > a[aria-label=Edit]`).click({ force: true }); await wait(1200); };
 
   await page.context().clearCookies();
@@ -34,7 +38,7 @@ async page => {
     const icon = page.getByRole('link', { name: 'Edit content' });
     check('dashboard icon', await icon.count() === 1, await icon.count());
     await icon.click(); await wait(4000);
-    check('it opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
+    check('it opens the page list', await listed(), await panel());
     await page.goto(`${base}/administrator/index.php?option=com_content&task=article.edit&id=PID`); await wait(2500);
     const link = page.locator('a[href*="p=customizer"]').locator('visible=true').first();
     opener = await link.evaluate(a => a.href);
@@ -42,7 +46,7 @@ async page => {
   } else {
     await page.goto(`${base}/wp-admin/`);
     await page.locator('#adminmenu').getByText('Edit content', { exact: true }).click(); await wait(4000);
-    check('the menu item opens the page list', await page.getByText('Client page', { exact: true }).locator('visible=true').count() > 0, await panel());
+    check('the menu item opens the page list', await listed(), await panel());
     await page.goto(`${base}/wp-admin/post.php?post=PID&action=edit`); await wait(4000);
     await page.keyboard.press('Escape'); // the block editor's welcome window
     // The block editor always sends the content along, so a new title must pass and another content must not.
@@ -218,7 +222,7 @@ async page => {
   await wait(2000);
   check('preview shows the change', (await previewText()).includes('Client headline'), await previewText());
   await page.screenshot({ path: 'SHOTS/edited.png' });
-  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(1);
   check('saved', saves.length === 1 && saves[0] === 200, saves);
   await back();
 
@@ -228,7 +232,7 @@ async page => {
   await page.getByText('Item two', { exact: true }).last().click(); await wait(1200);
   const title = page.locator('.yo-sidebar-section input[type=text]:visible').first();
   await title.fill('Client item'); await wait(1500);
-  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+  await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(2);
   check('grid item saved', saves.length === 2 && saves[1] === 200, saves);
   await back(); await back();
 
@@ -240,7 +244,7 @@ async page => {
     await page.screenshot({ path: `SHOTS/more-${name}.png` });
     if (name === 'countdown') {
       await page.locator('.yo-sidebar-section input[type=datetime-local]:visible').fill('2031-02-28T09:30'); await wait(1200);
-      await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await wait(2500);
+      await page.locator('.yo-savebar .uk-button-primary').locator('visible=true').click(); await answered(3);
       check('a date picked in the browser is saved', saves.length === 3 && saves[2] === 200, saves);
     }
     await back();
